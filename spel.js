@@ -1,0 +1,239 @@
+{
+// ---------- Läge. Med en kod i adressen är det riktig fest, annars provläge med låtsasgäster.
+const ADRESS=window.TOLV_ADRESS||"https://blzibvpdiaesmddxwvwd.supabase.co",NYCKEL="sb_publishable_QIio1pv7N8yyoiqNxtpN_g_g3c7-v1h"; // Får synas. Festkoderna får det aldrig.
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
+const HAR_FEST=typeof FEST!=="undefined",hk=location.hash.slice(1),okkod=k=>/^([a-f0-9]{12}|[a-f0-9]{32})$/.test(k||"");
+if(HAR_FEST&&okkod(hk)&&!(okkod(ls.get("tolv.kod"))&&ls.get("tolv.kod").length===32&&hk.length===12&&ls.get("tolv.gast")===hk))ls.set("tolv.kod",hk);
+const kod=HAR_FEST&&hk!=="prova"&&okkod(ls.get("tolv.kod"))?ls.get("tolv.kod"):"",demo=!kod,utanKod=demo&&HAR_FEST&&hk!=="prova";
+const Q=demo?PROV:FEST;
+addEventListener("hashchange",()=>location.reload());
+
+// ---------- Regler: ren funktion. Alla telefoner spelar upp samma händelser och får samma läge.
+const G={
+ vem:{n:"Vem i rummet?",s:"Rösta på en av er",r:"Tryck på den du tror att flest väljer. Ibland finns ett rätt svar, eftersom någon här har skrivit det själv.",c:"var(--pink)",f:1},
+ tal:{n:"0–100",s:"Gissa en udda siffra",r:"Svaret är alltid ett tal mellan 0 och 100. Närmast får mest.",c:"var(--yel)"},
+ fore:{n:"Före eller efter?",s:"Hände det innan någon här föddes?",r:"Du får en händelse och en person i rummet. Hände det före eller efter att personen föddes?",c:"var(--blue)"},
+ samma:{n:"Samma tanke",s:"Säg samma sak samtidigt, i par",r:"Appen lottar par. När det är er tur räknar telefonen ner och ni säger ert svar högt samtidigt.",c:"var(--ora)",f:1}};
+const SNART=["Ordet på bordet","Granne, husvagn, öde ö","Vem är det?"];
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mix=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fresh=()=>({players:{},order:[],host:null,phase:"lobby",game:null,res:[],used:{},best:4,promise:null});
+const inn=S=>S.game?S.order.filter(p=>S.game.in[p]===true):[];
+const kids=S=>inn(S).filter(p=>!S.players[p].adult);
+const take=(S,key,pool,n,r,id=x=>x)=>{let l=pool.filter(x=>!S.used[key+id(x)]);if(l.length<n){pool.forEach(x=>delete S.used[key+id(x)]);l=pool}return mix(l,r).slice(0,n)};
+function build(S,seed){
+ const g=S.game,r=rng(seed),P=inn(S);g.i=0;g.ans={};g.pts={};P.forEach(p=>g.pts[p]=0);
+ if(g.key==="vem"){
+  const facts=mix(P.filter(p=>S.players[p].fact&&!S.used["fakta"+p]),r).slice(0,2).map(p=>({t:S.players[p].fact,who:p}));
+  const q=take(S,"vem",g.f?Q.vemF:Q.vem,8,r).map(t=>({t}));
+  g.qs=[...q.splice(0,5-facts.length)];facts.forEach((f,k)=>g.qs.splice(1+k*2,0,f));g.spare=q}
+ if(g.key==="tal"){const q=take(S,"tal",Q.tal,8,r,x=>x[0]).map(([t,a,x])=>({t,a,x}));g.qs=q.splice(0,5);g.spare=q}
+ if(g.key==="fore"){
+  const sub=mix(P.filter(p=>S.players[p].year),r),seen={},mk=k=>{const who=sub[k%sub.length],y=S.players[who].year;
+   const l=mix(Q.fore.filter(e=>e[1]!==y&&!seen[e[0]]),r),after=r()<.5;
+   // Nära födelseåret är svårast. Vidga först när de nära händelserna är slut.
+   const ok=e=>!S.used["fore"+e[0]],D=e=>Math.abs(e[1]-y),side=e=>(e[1]>y)===after;
+   const e=[[3,1],[3,0],[6,1],[6,0]].map(([d,s])=>l.find(e=>ok(e)&&D(e)<=d&&(!s||side(e)))).find(Boolean)||l.sort((a,b)=>!ok(a)-!ok(b)||D(a)-D(b))[0];
+   seen[e[0]]=1;return{t:e[0],y:e[1],who,a:e[1]<y?"före":"efter"}};
+  g.qs=[0,1,2,3,4].map(mk);g.spare=[5,6,7].map(mk)}
+ if(g.key==="samma"){const m=mix(P,r),pairs=[];while(m.length>3)pairs.push(m.splice(0,2));if(m.length)pairs.push(m);
+  const c=take(S,"samma",g.f?Q.sammaF:Q.samma,pairs.length*2+3,r);
+  g.pairs=pairs;g.qs=c.slice(0,pairs.length*2).map((t,k)=>({t,pair:pairs[k%pairs.length]}));g.spare=c.slice(pairs.length*2).map(t=>({t}))}
+ mark(S);S.phase="play"}
+const mark=S=>{const g=S.game,q=g.qs[g.i];S.used[q.who&&g.key==="vem"?"fakta"+q.who:g.key+q.t]=1};
+const add=(g,p,n)=>{g.got[p]=n;g.pts[p]=Math.min(10,(g.pts[p]||0)+n)};
+function reveal(S){
+ const g=S.game,q=g.qs[g.i],A=g.ans,ps=Object.keys(A);g.got={};S.phase="reveal";
+ if(g.key==="vem"){const c={};ps.forEach(p=>c[A[p]]=(c[A[p]]||0)+1);g.count=c;
+  if(q.who){const right=ps.filter(p=>p!==q.who&&A[p]===q.who),oth=ps.filter(p=>p!==q.who);right.forEach(p=>add(g,p,2));g.fooled=oth.length>0&&right.length<oth.length/2;if(g.fooled&&q.who in A)add(g,q.who,2)}
+  else{const m=Math.max(0,...Object.values(c));g.top=m>1?Object.keys(c).filter(k=>c[k]===m):[];ps.forEach(p=>g.top.includes(A[p])&&add(g,p,2))}}
+ if(g.key==="tal"){const d=[...new Set(ps.map(p=>Math.abs(A[p]-q.a)))].sort((a,b)=>a-b);ps.forEach(p=>{const x=Math.abs(A[p]-q.a);add(g,p,x===0?3:x===d[0]?2:x===d[1]?1:0)})}
+ if(g.key==="fore")ps.forEach(p=>A[p]===q.a&&add(g,p,2))}
+const full=S=>{const g=S.game,P=inn(S);if(S.phase==="play"&&g.key!=="samma"&&P.length&&P.every(p=>p in g.ans))reveal(S)};
+const LEDER=new Set("open lvl start show swap count judge next lobby ext del best final reset kick".split(" "));
+function step(S,e){
+ const g=S.game,k=e.k;
+ if(LEDER.has(k)&&!e.led)return S;
+ if(k==="reset"){for(const x in S)delete S[x];return Object.assign(S,fresh())}
+ if(k==="kick"&&S.phase==="lobby"&&e.p!==S.host){S.order=S.order.filter(p=>p!==e.p);delete S.players[e.p]}
+ if(k==="join"){if(!S.players[e.p])S.order.push(e.p);S.players[e.p]={...e.d};if(e.led)S.host=e.p}
+ if(k==="open"&&S.phase==="lobby"){S.game={key:e.g,f:0,in:{}};S.phase="ask"}
+ if(k==="lvl"&&S.phase==="ask")g.f=e.f;
+ if(k==="opt"&&g&&S.players[e.p]){g.in[e.p]=e.v;if(e.v&&g.pts)g.pts[e.p]??=0;full(S)}
+ if(k==="start"&&S.phase==="ask"&&inn(S).length>1&&!(g.f&&kids(S).length)&&(g.key!=="fore"||inn(S).some(p=>S.players[p].year)))build(S,e.seed);
+ if(k==="ans"&&S.phase==="play"&&e.i===g.i&&g.in[e.p]){g.ans[e.p]=e.v;full(S)}
+ if(k==="show"&&S.phase==="play"&&e.i===g.i&&g.key!=="samma")reveal(S);
+ if(k==="swap"&&S.phase==="play"&&e.i===g.i&&g.spare.length){g.qs[g.i]={...(g.qs[g.i].pair?g.qs[g.i]:{}),...g.spare.shift()};g.ans={};g.count3=0;mark(S)}
+ if(k==="count"&&S.phase==="play"&&e.i===g.i)g.count3=e.at||1;
+ if(k==="judge"&&S.phase==="play"&&e.i===g.i){g.got={};g.same=e.v;if(e.v)g.qs[g.i].pair.forEach(p=>add(g,p,5));S.phase="reveal"}
+ if(k==="next"&&S.phase==="reveal"&&e.i===g.i){if(g.i+1<g.qs.length){g.i++;g.ans={};g.count3=0;S.phase="play";mark(S)}else{S.res.push({id:e.id,n:G[g.key].n,pts:g.pts});S.phase="done"}}
+ if(k==="lobby"){S.phase="lobby";S.game=null}
+ if(k==="ext"){const o=S.res.find(r=>r.id===e.id);if(o)Object.assign(o,{n:e.n,pts:e.pts});else S.res.push({id:e.id,n:e.n,pts:e.pts,ext:1})}
+ if(k==="del")S.res=S.res.filter(r=>r.id!==e.id);
+ if(k==="best")S.best=e.v;
+ if(k==="final"&&S.phase==="lobby"){S.phase="final";S.promise=null}
+ if(k==="promise"&&S.phase==="final")S.promise={by:e.p,to:e.to,t:e.t};
+ return S}
+const table=S=>{const t=S.order.map(p=>({p,v:S.res.map(r=>r.pts[p]||0).sort((a,b)=>b-a).slice(0,S.best).reduce((a,b)=>a+b,0)})).sort((a,b)=>b.v-a.v);t.forEach((x,i)=>x.pl=i&&t[i-1].v===x.v?t[i-1].pl:i+1);return t};
+
+// ---------- Sändning. Provläget sparar i mobilen. På festen går allt via databasen, som bestämmer ordningen.
+const uid=()=>Math.random().toString(36).slice(2,9)+Math.random().toString(36).slice(2,6);
+let me=ls.get(demo?"tolv.prov.me":"tolv.me")||uid();const spara=()=>ls.set(demo?"tolv.prov.me":"tolv.me",me);spara();
+let log=demo?ls.get("tolv.prov")||[]:[],bas=log.reduce(step,fresh()),S=bas,vantar=[],sedan=0,led=demo,gast="",klar=demo,fel="",skev=0,igang=0,timer;
+const nu=()=>Date.now()+skev;
+const raknaOm=()=>{S=vantar.length?vantar.reduce(step,structuredClone(bas)):bas};
+function send(e){
+ if(demo){e={...e,led:!/^bot/.test(e.p||""),at:Date.now()};if(e.k==="reset")log=[];log.push(e);ls.set("tolv.prov",log);step(S,e);draw();bots();return}
+ vantar.push({...e,eid:uid(),led});raknaOm();draw();synk()}
+async function synk(){
+ if(demo||igang)return;igang=1;clearTimeout(timer);const mina=vantar.slice(0,40),t0=Date.now(),av=new AbortController(),stopp=setTimeout(()=>av.abort(),8000);let vila=900;
+ try{
+  const r=await fetch(ADRESS+"/rest/v1/rpc/tolvslaget_synk",{method:"POST",signal:av.signal,headers:{apikey:NYCKEL,"Content-Type":"application/json"},body:JSON.stringify({p_kod:kod,p_sedan:sedan,p_nya:mina.map(({led,...e})=>e)})});
+  const j=await r.json();if(!r.ok)throw Error(j.message||r.status);
+  skev=j.nu-(t0+Date.now())/2;led=j.led;if(j.gast){gast=j.gast;ls.set("tolv.gast",gast)}
+  const sant=new Set(mina.map(e=>e.eid));vantar=vantar.filter(e=>!sant.has(e.eid));
+  if(j.nya.length){bas=structuredClone(bas);j.nya.forEach(e=>{step(bas,e);sedan=e.nr})}
+  const forsta=!klar;klar=true;const hade=fel;fel="";if(j.nya.length||mina.length||forsta||hade){raknaOm();draw()}
+  if(vantar.length)vila=0;
+ }catch(e){vila=2000;const f=/FEL_KOD/.test(e.message)?"Länken gäller inte. Be om en ny av den som leder.":"Ingen kontakt. Försöker igen.";if(f!==fel){fel=f;draw()}}
+ clearTimeout(stopp);igang=0;timer=setTimeout(synk,document.hidden?8000:vila)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)synk()});addEventListener("online",synk);
+
+// ---------- Låtsasgäster
+const B=[["Anna",1,1988,"Har vunnit en tävling i kräftätning"],["Erik",1,1986,"Har fastnat i en hiss i fyra timmar"],["Lotta",1,1992,"Kan spela dragspel"],["Johan",1,1990,"Har aldrig sett Star Wars"],["Nils",0,2018,"Har ätit en myra med flit"]].map((b,i)=>({id:"bot"+i,d:{name:b[0],adult:!!b[1],year:b[2],fact:b[3]}}));
+const busy={};
+const later=(key,ms,f)=>{if(busy[key])return;busy[key]=1;setTimeout(()=>{delete busy[key];f()},ms)};
+function bots(){if(!demo)return;const g=S.game;
+ B.forEach((b,n)=>{if(!S.players[b.id])return;const p=b.id,w=700+Math.random()*2600;
+  if(S.phase==="ask"&&!(p in g.in))later("o"+p,w,()=>S.phase==="ask"&&S.game&&!(p in S.game.in)&&send({k:"opt",p,v:!!b.d.adult||!S.game.f}));
+  if(S.phase==="play"&&g.key!=="samma"&&g.in[p]&&!(p in g.ans)){const i=g.i;later("a"+p+i+g.qs[i].t,w,()=>{const G2=S.game;if(S.phase!=="play"||!G2||G2.i!==i||p in G2.ans)return;const q=G2.qs[i],P=inn(S);
+   const v=G2.key==="vem"?(q.who&&Math.random()<.4?q.who:P[Math.random()<.45?i%P.length:Math.floor(Math.random()*P.length)]):G2.key==="tal"?Math.max(0,Math.min(100,Math.round(q.a+(Math.random()-.5)*50))):Math.random()<.65?q.a:q.a==="före"?"efter":"före";send({k:"ans",p,i,v})})}});
+ if(S.phase==="final"&&!S.promise){const w=table(S).filter(x=>x.pl===1);if(w.every(x=>x.p.startsWith("bot")))later("pr",2500,()=>!S.promise&&S.phase==="final"&&send({k:"promise",p:w[0].p,to:me,t:LOFTEN[2]}))}}
+
+// ---------- Skärmar
+const ui={view:"",d:{adult:true},ext:null,slid:50};
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
+const cols=["#ff9ec0","#ffd23f","#8fd3f4","#ff8f55","#e4f4fb"];
+const nm=p=>esc(S.players[p]?.name),okpic=s=>/^data:image\/jpeg;base64,[\w+/=]+$/.test(s||"");
+const av=(p,c="")=>{const x=S.players[p]||{};return okpic(x.pic)?`<img class="av ${c}" src="${x.pic}" alt="">`:`<span class="av ${c}" style="background:${cols[S.order.indexOf(p)%5]};box-shadow:inset 0 0 0 2px #3b0a1e" aria-hidden="true">${esc((x.name||"?")[0].toUpperCase())}</span>`};
+const who=(p,x="")=>`<div class="who">${av(p,"sm")}<span>${nm(p)}${x}</span></div>`;
+const join=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" och "+a.at(-1);
+const btn=(a,t,c="",v="",x="")=>`<button type="button" class="${c}" data-a="${a}" data-v="${esc(v)}" ${x}>${t}</button>`;
+const host=()=>S.host===me&&led;
+const clock=()=>{const m=Math.min(55,20+S.res.length*5),a=m*6,h=330+m/2;return`<svg class="clock" viewBox="-110 -110 220 220" role="img" aria-label="Klockan närmar sig midnatt"><circle r="106" fill="#ffd23f"/><circle r="90" fill="#fff"/>${[...Array(12)].map((_,i)=>`<circle cx="${(74*Math.sin(i*Math.PI/6)).toFixed(1)}" cy="${(-74*Math.cos(i*Math.PI/6)).toFixed(1)}" r="${i?5:11}" fill="${i?"#3b0a1e":"#c4122f"}"/>`).join("")}<path d="M0 8V-44" stroke="#3b0a1e" stroke-width="13" stroke-linecap="round" transform="rotate(${h})"/><path d="M0 10V-66" stroke="#c4122f" stroke-width="8" stroke-linecap="round" transform="rotate(${a})"/><circle r="10" fill="#3b0a1e"/></svg>`};
+const got=()=>{const g=S.game;if(!g.in[me])return"";const n=g.got[me]||0;return`<p class="pts pop" role="status">${n?`Du fick ${n} poäng`:"Inga poäng den här gången"}</p>`};
+
+function vJoin(){const d=ui.d;return`<h1>${ui.edit?"Dina uppgifter":"Välkommen till Tolvslaget"}</h1>
+<label>Vad heter du?<input type="text" id="name" maxlength="14" autocomplete="given-name" value="${esc(d.name)}"></label>
+<div class="seg" role="group" aria-label="Ålder">${btn("adult","Vuxen","","1",`aria-pressed="${!!d.adult}"`)}${btn("adult","Barn","","",`aria-pressed="${!d.adult}"`)}</div>
+<div class="row">${okpic(d.pic)?`<img class="av xl" src="${d.pic}" alt="Din selfie">`:""}<div class="fill list">${btn("pic",d.pic?"Ta en ny selfie":"Ta en selfie")}<small>Frivilligt. Bilden visas för de andra i spelet.</small></div><input type="file" id="file" accept="image/*" capture="user" hidden></div>
+<label>Födelseår<input type="number" id="year" inputmode="numeric" placeholder="Till exempel 1985" value="${esc(d.year)}"><small>Används i Före eller efter? Lämna tomt om du inte vill visa det.</small></label>
+<label>Något oväntat om dig<input type="text" id="fact" maxlength="80" placeholder="Har …" value="${esc(d.fact)}"><small>De andra får gissa vem som skrev det. Barnen kan också läsa det.</small></label>
+${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${ui.err&&ui.dup&&!ui.edit?btn("take","Det är jag, fortsätt som "+nm(ui.dup),"",ui.dup):""}${btn("join",ui.edit?"Spara":"Gå med","go")}`}
+
+const lank=()=>location.origin+location.pathname+"#"+gast;
+const vInv=()=>{const q=qrcode(0,"M");q.addData(lank());q.make();return`<h1>Bjud in gästerna</h1><p>Låt dem rikta mobilkameran mot koden. De behöver inget konto.</p><div class="qr">${q.createSvgTag({cellSize:6,margin:18,scalable:true})}</div>${btn("share",ui.kop?"Länken är kopierad":"Skicka länken i stället")}<div class="crowd">${S.order.map(p=>who(p)).join("")}</div>`};
+const vGuests=()=>`<h1>Gästerna</h1><p>Ta bort någon som har gått med två gånger eller gått hem.</p><div class="list">${S.order.map(p=>`<div class="row">${av(p)}<b class="fill">${nm(p)}</b>${p===S.host?"Leder":btn("kick","Ta bort","",p,S.phase==="lobby"?"":"disabled")}</div>`).join("")}</div>`;
+const vStart=()=>`<div class="mid">${clock()}<h1>Tolvslaget</h1><p style="font-size:20px">Skanna QR-koden på festen för att gå med.</p><a href="#prova">Prova med låtsasgäster</a></div>`;
+const vLadda=()=>`<div class="mid">${clock()}<h1>${fel?esc(fel):"Hämtar festen"}</h1></div>`;
+function vLobby(){const first=!S.res.length;return`${clock()}
+<div class="list" style="text-align:center;justify-items:center"><h1>${host()?"Vad ska vi leka?":"Snart dags"}</h1>${host()?"":`<p>${S.host?nm(S.host):"Ledaren"} väljer nästa lek. Lägg undan telefonen så länge.</p>`}<div class="crowd" style="justify-content:center">${S.order.map(p=>av(p,"sm")).join("")}</div></div>
+${host()?`<div style="display:grid">${Object.entries(G).map(([k,g])=>btn("open",`<b>${g.n}</b><span>${g.s}</span>`,"game",k,`style="background:${g.c}"`)).join("")}</div>
+<div class="list">${demo?"":btn("inv","Bjud in gästerna")}${btn("ext","Lägg in poäng från en annan tävling")}${first?"":btn("final","Avsluta och kora vinnaren")}</div><p><small>Byggs härnäst: ${join(SNART)}</small></p>`:""}`}
+
+function vAsk(){const g=S.game,m=G[g.key],a=g.in[me];return`<div class="mid"><h1>${m.n}</h1><p style="font-size:20px">${m.r}</p>
+<div class="seg" role="group" aria-label="Vill du vara med?">${btn("opt","Jag är med","","1",`aria-pressed="${a===true}"`)}${btn("opt","Jag vilar","","",`aria-pressed="${a===false}"`)}</div>
+${host()&&m.f?`<div class="list"><b>Nivå</b><div class="seg" role="group" aria-label="Nivå">${btn("lvl","Alla","","",`aria-pressed="${!g.f}"`)}${btn("lvl","Lite fräckare","","1",`aria-pressed="${!!g.f}"`)}</div></div>`:""}
+<div class="list"><b>Med hittills</b><div class="crowd">${inn(S).map(p=>who(p)).join("")||"Ingen än"}</div></div></div>`}
+
+function vPlay(){const g=S.game,q=g.qs[g.i],m=g.in[me],mine=g.ans[me];
+ if(g.key==="samma"){const my=q.pair.includes(me),names=join(q.pair.map(nm));
+  return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h2>${my?`Din tur med ${join(q.pair.filter(p=>p!==me).map(nm))}`:`${names} tänker`}</h2><h1>${esc(q.t)}</h1>${g.count3?`<div class="big tick" id="tick" aria-live="assertive"></div>`:`<p>${my?"Titta på varandra, inte på telefonen. Säg svaret högt när det står NU.":"Lyssna noga. Ni andra avgör om det var samma svar."}</p>`}</div>`}
+ const head=g.key==="fore"?`<p class="who">${av(q.who)}<span>Hände det här före eller efter att ${q.who===me?"du":nm(q.who)} föddes?</span></p><h1>${esc(q.t)}</h1>`:g.key==="vem"&&q.who?`<p>Vem av er skrev det här?</p><h1>”${esc(q.t)}”</h1>`:`<h1>${esc(q.t)}</h1>`;
+ if(!m)return`<div class="mid">${head}<p>Du vilar i den här leken.</p>${btn("opt","Hoppa in","","1")}</div>`;
+ if(mine!==undefined)return`<div class="mid"><h1>Svaret är låst</h1><p style="font-size:20px">Du svarade ${g.key==="vem"?nm(mine):esc(mine)}. Lägg ner telefonen tills alla är klara.</p></div>`;
+ if(g.key==="vem")return head+`<div class="names">${inn(S).map(p=>btn("ans",av(p)+`<span>${nm(p)}${p===me?" (du)":""}</span>`,"",p)).join("")}</div>`;
+ if(g.key==="tal")return`<div class="mid">${head}<div class="slide"><div class="big" id="val">${ui.slid}</div><input type="range" id="slid" min="0" max="100" value="${ui.slid}" aria-label="Din gissning"><div class="row">${btn("nud","Minus 1","fill","-1")}${btn("nud","Plus 1","fill","1")}</div>${btn("lock","Lås svaret","go")}</div></div>`;
+ return`<div class="mid">${head}<div class="duo">${btn("ans","Före","","före")}${btn("ans","Efter","","efter")}</div></div>`}
+
+function vReveal(){const g=S.game,q=g.qs[g.i],A=g.ans;
+ if(g.key==="samma")return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p,"xl pop")).join("")}</div><h1>${g.same?"Samma tanke!":"Helt olika"}</h1><p style="font-size:20px">${g.same?`${join(q.pair.map(nm))} får 5 poäng var.`:"Inga poäng, men berätta gärna hur ni tänkte."}</p></div>`;
+ if(g.key==="vem"){const c=g.count,l=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  return`<p>${esc(q.t)}</p>${q.who?`<div class="row">${av(q.who,"xl pop")}<h1>Det var ${nm(q.who)}</h1></div><p>${g.fooled?`${nm(q.who)} lurade de flesta och får 2 poäng.`:"De flesta kom på det."}</p>`:g.top.length?`<div class="row">${g.top.slice(0,3).map(p=>av(p,g.top.length>1?"pop":"xl pop")).join("")}<h1>${join(g.top.map(nm))}</h1></div>`:`<h1>Ni är helt oeniga</h1>`}
+<div class="list">${l.map(p=>`<div class="row">${who(p)}<span class="fill"></span><div class="crowd" style="gap:0" aria-label="${c[p]} röster">${Object.keys(A).filter(x=>A[x]===p).map(x=>av(x,"sm")).join("")}</div><span class="num">${c[p]}</span></div>`).join("")}</div>${got()}`}
+ if(g.key==="tal"){const l=Object.keys(A).sort((a,b)=>Math.abs(A[a]-q.a)-Math.abs(A[b]-q.a));
+  return`<p>${esc(q.t)}</p><div class="big pop" style="font-size:120px;line-height:1">${q.a}</div>${q.x?`<p>${esc(q.x)}</p>`:""}<div class="list">${l.map(p=>`<div><div class="row"><b class="fill">${nm(p)} gissade ${A[p]}</b><span>${g.got[p]?`+${g.got[p]}`:""}</span></div><div class="line"><i style="left:${q.a}%"></i>${av(p,"sm").replace('class="av sm"',`class="av sm" data-x="${A[p]}"`)}</div></div>`).join("")}</div>${got()}`}
+ const side=s=>`<div class="${q.a===s?"ok":""}"><h2>${s==="före"?"Före":"Efter"}</h2>${Object.keys(A).filter(p=>A[p]===s).map(p=>who(p)).join("")||"Ingen"}</div>`;
+ return`<p>${esc(q.t)}</p><h1 class="pop">${q.y}, ${q.a} ${nm(q.who)}</h1><p>${nm(q.who)} föddes ${S.players[q.who].year}, ${Math.abs(q.y-S.players[q.who].year)} år ${q.a==="före"?"senare":"tidigare"}.</p><div class="duo">${side("före")}${side("efter")}</div>${got()}`}
+
+function vDone(){const g=S.game,l=Object.entries(g.pts).sort((a,b)=>b[1]-a[1]);return`<h1>${G[g.key].n} är klar</h1><div class="list">${l.map(([p,v])=>`<div class="row">${av(p)}<b class="fill">${nm(p)}</b><span class="num">${v}</span></div>`).join("")}</div>`}
+
+function vScore(){const t=table(S);return`<h1>Ställningen</h1><p>${S.best>50?"Alla tävlingar räknas.":`Dina ${S.best} bästa tävlingar räknas, så det går bra att vila.`}</p>
+<div class="list">${t.map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p)}<b class="fill">${nm(x.p)}${x.p===me?" (du)":""}</b><span class="num">${x.v}</span></div>`).join("")}</div>
+${S.res.length?`<h2>Tävlingar</h2><div class="list">${S.res.map(r=>{const m=Math.max(...Object.values(r.pts),0),w=Object.keys(r.pts).filter(p=>m&&r.pts[p]===m);return`<div class="row"><div class="fill"><b>${esc(r.n)}</b><br><small>${w.length?`${join(w.map(nm))}, ${m} poäng`:"Inga poäng"}</small></div>${host()?btn("edit","Ändra","",r.id):""}</div>`}).join("")}</div>`:""}
+${host()?`<div class="list"><b>Så många tävlingar räknas</b><div class="seg" role="group">${[[4,"4 bästa"],[6,"6 bästa"],[99,"Alla"]].map(([v,n])=>btn("best",n,"",v,`aria-pressed="${S.best===v}"`)).join("")}</div>${btn("ext","Lägg in poäng från en annan tävling")}</div>`:""}
+<div>${btn("me","Ändra mina uppgifter","txt")}${ui.sure?`<br>Alla namn, bilder och poäng raderas. ${btn("wipe","Ja, börja om")}`:host()?btn("guests","Hantera gästerna","txt")+btn("sure","Börja om från början","txt"):""}</div>`}
+
+function vExt(){const x=ui.ext;return`<h1>${x.old?"Ändra poäng":"Poäng från en annan tävling"}</h1><label>Vad heter tävlingen?<input type="text" id="extn" maxlength="30" placeholder="Till exempel Flaskpricken" value="${esc(x.n)}"></label>
+<p>Tryck på namnen i den ordning de kom. Ettan får 10, sedan 7, 5, 3 och 1. Justera med plus och minus, till exempel om ett lag vann.</p>
+<div class="list">${S.order.map(p=>`<div class="row">${btn("rank",av(p,"sm")+`<span>${nm(p)}</span>`,"fill",p,`style="display:flex;align-items:center;gap:10px" ${x.ord.includes(p)?"disabled":""}`)}<div class="step">${btn("dec","−","",p,`aria-label="Minska ${nm(p)}"`)}<span class="num">${x.pts[p]||0}</span>${btn("inc","+","",p,`aria-label="Öka ${nm(p)}"`)}</div></div>`).join("")}</div>
+${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${btn("extsave","Spara poängen","go")}<div>${btn("extzero","Nollställ","txt")}${x.old?btn("extdel","Ta bort tävlingen","txt"):""}</div>`}
+
+function vFinal(){const t=table(S),w=t.filter(x=>x.pl===1).map(x=>x.p),my=w.includes(me),P=S.promise;
+ if(P)return`<div class="mid" style="text-align:center;justify-items:center">${av(P.to,"xl pop")}<p>${nm(P.to)} lovar inför det nya året:</p><h1>${esc(P.t)}</h1><p>Utdelat av ${nm(P.by)}. Skål på det!</p></div>`;
+ return`<div class="list" style="text-align:center;justify-items:center"><div class="crowd" style="justify-content:center">${w.map(p=>av(p,"xl pop")).join("")}</div><h1>${join(w.map(nm))} vann!</h1><p>${t[0].v} poäng ger makten att dela ut ett nyårslöfte.</p></div>
+${my?`<h2>Vem ska få löftet?</h2><div class="names">${S.order.filter(p=>p!==me).map(p=>btn("to",av(p)+`<span>${nm(p)}</span>`,"",p,`aria-pressed="${ui.to===p}" ${ui.to===p?'style="background:var(--yel)"':""}`)).join("")}</div>
+<label>Vad ska personen lova?<textarea id="lofte" rows="2" maxlength="120">${esc(ui.lofte)}</textarea></label>${btn("tip","Ge mig ett förslag")}${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${btn("promise","Dela ut löftet","go")}`:`<p style="text-align:center">Vänta på domen.</p>`}
+<div class="list">${t.map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p,"sm")}<b class="fill">${nm(x.p)}</b><span class="num">${x.v}</span></div>`).join("")}</div>`}
+
+function vBar(){if(ui.view||!S.players[me])return"";const g=S.game,h=host();
+ if(S.phase==="ask"){if(!h)return"";const n=inn(S).length,bad=g.f&&kids(S).length?`${join(kids(S).map(nm))} är barn. Välj nivån Alla eller låt barnen vila.`:n<2?"Minst två måste vara med.":g.key==="fore"&&!inn(S).some(p=>S.players[p].year)?"Minst en måste ha skrivit sitt födelseår.":"";return`${bad?`<p>${bad}</p>`:""}${btn("start",`Starta med ${n}`,"go","",bad?"disabled":"")}${btn("lobby","Välj en annan lek","txt")}`}
+ if(S.phase==="play"){if(g.key==="samma")return h?(g.count3?`<div class="duo">${btn("judge","Samma","go","1")}${btn("judge","Olika","go","")}</div>`:btn("count","Räkna ner","go"))+`<div>${btn("swap","Byt fråga","txt")}${btn("lobby","Avbryt leken","txt")}</div>`:"";
+  const w=inn(S).filter(p=>!(p in g.ans));return`<p>${w.length>3?`${Object.keys(g.ans).length} av ${inn(S).length} har svarat`:`Väntar på ${join(w.map(p=>p===me?"dig":nm(p)))}`}</p>${h?`<div>${btn("show","Visa svaret nu","txt")}${btn("swap","Byt fråga","txt")}${btn("lobby","Avbryt leken","txt")}</div>`:""}`}
+ if(S.phase==="reveal")return h?btn("next",g.i+1<g.qs.length?`Nästa, ${g.i+2} av ${g.qs.length}`:"Visa resultatet","go"):"";
+ if(S.phase==="done")return h?btn("lobby","Klar","go"):"";
+ if(S.phase==="final")return h?btn("lobby","Tillbaka","txt"):"";return""}
+
+const last={};let scr="",tk;
+const put=(id,h)=>{if(last[id]===h)return false;last[id]=h;$(id).innerHTML=h;return true};
+function draw(){
+ const inGame=klar&&!utanKod&&S.players[me],g=S.game,play=inGame&&!ui.view&&g;
+ if(play)document.body.dataset.g=g.key;else delete document.body.dataset.g;
+ const not=fel&&klar?fel:demo&&inGame?"Provläge: låtsasgästerna svarar själva.":"";$("demo").textContent=not;$("demo").style.display=not?"":"none";
+ const pts=inGame?table(S).find(x=>x.p===me).v:0;
+ put("top",inGame?`<div class="who">${av(me,"sm")}<span>${nm(me)}, ${pts} poäng</span></div>${ui.view?btn("back","Tillbaka","txt"):btn("score","Ställning","txt")}`:"");
+ const f=document.activeElement?.id;
+ const h=utanKod?vStart():!klar?vLadda():!inGame||ui.view==="me"?vJoin():ui.view==="score"?vScore():ui.view==="ext"?vExt():ui.view==="inv"?vInv():ui.view==="guests"?vGuests():({lobby:vLobby,ask:vAsk,play:vPlay,reveal:vReveal,done:vDone,final:vFinal})[S.phase]();
+ if(put("main",h)&&f&&$(f)?.matches("input,textarea"))$(f).focus();
+ document.querySelectorAll("[data-x]").forEach(e=>e.style.left=e.dataset.x+"%");
+ put("bar",vBar());
+ const now=[ui.view,S.phase,g?.key,g?.i,g?.qs?.[g.i]?.t].join();if(now!==scr){scr=now;$("main").scrollTop=0}
+ clearInterval(tk);if($("tick")){const t=()=>{const n=3-Math.floor((nu()-g.count3-1200)/1000),e=$("tick");if(!e)return clearInterval(tk);const s=n>0?String(Math.min(3,n)):"NU!";if(e.textContent!==s){e.textContent=s;e.classList.remove("pop");void e.offsetWidth;e.classList.add("pop")}if(n<=0)clearInterval(tk)};tk=setInterval(t,80);t()}}
+
+const go=v=>{ui.view=v;ui.err="";ui.sure=0;draw()};
+const act={
+ adult:v=>{ui.d.adult=!!v;draw()},pic:()=>$("file").click(),
+ join(){const d=ui.d,y=+d.year,n=(d.name||"").trim();ui.dup=S.order.find(p=>p!==me&&S.players[p].name.toLowerCase()===n.toLowerCase());ui.err=!n?"Skriv ditt namn för att gå med.":d.year&&!(y>1919&&y<2027)?"Skriv födelseåret med fyra siffror, till exempel 1985.":ui.dup?"Det finns redan någon med det namnet. Lägg till en bokstav om ni är två.":"";
+  if(ui.err)return draw();const neu=!S.players[me];ui.edit=0;ui.view="";send({k:"join",p:me,d:{name:n,adult:d.adult,pic:d.pic||"",year:y||0,fact:(d.fact||"").trim()}});if(neu&&demo)B.forEach(b=>S.players[b.id]||send({k:"join",p:b.id,d:b.d}))},
+ score:()=>go("score"),back:()=>go(["score","inv"].includes(ui.view)?"":ui.view==="ext"&&!ui.ext.old?"":"score"),me:()=>{ui.d={...S.players[me],year:S.players[me].year||""};ui.edit=1;go("me")},
+ sure:()=>{ui.sure=1;draw()},wipe:()=>{ui.d={adult:true};ui.sure=0;ui.view="";send({k:"reset"})},
+ inv:()=>go("inv"),guests:()=>go("guests"),kick:p=>send({k:"kick",p}),take:p=>{me=p;spara();ui.err=ui.dup="";ui.edit=0;ui.view="";draw()},
+ share:async()=>{const url=lank();try{if(navigator.share)await navigator.share({title:"Tolvslaget",url});else{await navigator.clipboard.writeText(url);ui.kop=1;draw()}}catch{}},
+ open:g=>send({k:"open",g}),lvl:v=>send({k:"lvl",f:v?1:0}),opt:v=>send({k:"opt",p:me,v:!!v}),start:()=>{ui.slid=50;send({k:"start",seed:Math.random()*2**31|0})},
+ ans:v=>send({k:"ans",p:me,i:S.game.i,v}),lock:()=>{const v=ui.slid;ui.slid=50;send({k:"ans",p:me,i:S.game.i,v})},
+ nud:v=>{ui.slid=Math.max(0,Math.min(100,ui.slid+ +v));$("slid").value=ui.slid;$("val").textContent=ui.slid},
+ show:()=>send({k:"show",i:S.game.i}),swap:()=>send({k:"swap",i:S.game.i}),count:()=>send({k:"count",i:S.game.i,}),judge:v=>send({k:"judge",i:S.game.i,v:!!v}),
+ next:()=>{ui.slid=50;send({k:"next",i:S.game.i,id:uid()})},lobby:()=>send({k:"lobby"}),final:()=>{ui.to=ui.lofte="";send({k:"final"})},
+ best:v=>send({k:"best",v:+v}),
+ ext:()=>{ui.ext={id:uid(),n:"",pts:{},ord:[]};go("ext")},edit:id=>{const r=S.res.find(r=>r.id===id);ui.ext={id,n:r.n,pts:{...r.pts},ord:[],old:1};go("ext")},
+ rank:p=>{const x=ui.ext;x.pts[p]=[10,7,5,3][x.ord.length]??1;x.ord.push(p);draw()},inc:p=>{ui.ext.pts[p]=Math.min(10,(ui.ext.pts[p]||0)+1);draw()},dec:p=>{ui.ext.pts[p]=Math.max(0,(ui.ext.pts[p]||0)-1);draw()},
+ extzero:()=>{ui.ext.pts={};ui.ext.ord=[];draw()},extdel:()=>{send({k:"del",id:ui.ext.id});go("score")},
+ extsave(){const x=ui.ext;if(!x.n.trim()){ui.err="Skriv vad tävlingen heter.";return draw()}send({k:"ext",id:x.id,n:x.n.trim(),pts:x.pts});go("score")},
+ to:p=>{ui.to=p;draw()},tip:()=>{const l=LOFTEN.filter(x=>x!==ui.lofte);ui.lofte=l[Math.random()*l.length|0];draw()},
+ promise(){ui.err=!ui.to?"Välj vem som ska få löftet.":!(ui.lofte||"").trim()?"Skriv ett löfte eller ta ett förslag.":"";ui.err?draw():send({k:"promise",p:me,to:ui.to,t:ui.lofte.trim()})}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)act[b.dataset.a](b.dataset.v)});
+// Sparar utkast utan att rita om fältet som någon skriver i.
+document.addEventListener("input",e=>{const t=e.target,v=t.value;if(["name","year","fact"].includes(t.id))ui.d[t.id]=v;if(t.id==="extn")ui.ext.n=v;if(t.id==="lofte")ui.lofte=v;if(t.id==="slid"){ui.slid=+v;$("val").textContent=v}});
+document.addEventListener("change",async e=>{if(e.target.id!=="file"||!e.target.files[0])return;try{const b=await createImageBitmap(e.target.files[0]),s=Math.min(b.width,b.height),c=document.createElement("canvas");c.width=c.height=240;c.getContext("2d").drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,240,240);ui.d.pic=c.toDataURL("image/jpeg",.75);ui.err=""}catch{ui.err="Bilden gick inte att läsa. Prova en annan."}draw()});
+draw();bots();synk();
+}
