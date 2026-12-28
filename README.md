@@ -2,6 +2,8 @@
 
 Partyspel för mobilen. En person leder och spelar med, gästerna går med via en QR-kod. Inget konto behövs.
 
+Lekar: Vem i rummet?, 0–100, Före eller efter?, Samma tanke, Granne, husvagn, öde ö, Ordet på bordet och Vem är det?
+
 | Fil | Vad den gör |
 |---|---|
 | `index.html` | Sidan och utseendet |
@@ -12,5 +14,6 @@ Partyspel för mobilen. En person leder och spelar med, gästerna går med via e
 | `supabase.sql` | Databasdelen. Körs en gång i Supabase |
 
 - Ledarlänken är sidans adress följd av `#` och ledarkoden. Lägg aldrig koderna här.
-- Prova själv med låtsasgäster: sidans adress följd av `#prova`.
+- Provläge med låtsasgäster: `#prova`. Tv-vy: `#tv` följt av gästkoden.
 - **Börja om från början** under Ställning raderar namn, bilder och poäng ur databasen.
+- När en fil ändras: höj siffran efter `?v=` i `index.html`, så att mobilerna hämtar den nya.
