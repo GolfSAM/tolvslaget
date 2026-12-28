@@ -1,3 +1,6 @@
+// Äldre telefoner och paddor saknar de här.
+if(typeof structuredClone==="undefined")window.structuredClone=x=>JSON.parse(JSON.stringify(x));
+if(![].at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};
 {
 // ---------- Läge. Med en kod i adressen är det riktig fest, annars provläge med låtsasgäster.
 const ADRESS=window.TOLV_ADRESS||"https://blzibvpdiaesmddxwvwd.supabase.co",NYCKEL="sb_publishable_QIio1pv7N8yyoiqNxtpN_g_g3c7-v1h"; // Får synas. Festkoderna får det aldrig.
@@ -143,7 +146,9 @@ function bots(){if(!demo)return;const g=S.game;
  if(S.phase==="final"&&!S.promise){const w=table(S).filter(x=>x.pl===1);if(w.every(x=>x.p.startsWith("bot")))later("pr",2500,()=>!S.promise&&S.phase==="final"&&send({k:"promise",p:w[0].p,to:me,t:LOFTEN[2]}))}}
 
 // ---------- Skärmar
-const ui={view:"",d:{adult:true},ext:null,slid:50};
+// Android kan stänga sidan medan kameran är öppen. Utkastet sparas så att namnet finns kvar.
+const utkast={get:()=>{try{return JSON.parse(sessionStorage.getItem("tolv.utkast"))}catch{return null}},set:d=>{try{sessionStorage.setItem("tolv.utkast",JSON.stringify(d))}catch{}}};
+const ui={view:"",d:utkast.get()||{adult:true},ext:null,slid:50};
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 const cols=["#ff9ec0","#ffd23f","#8fd3f4","#ff8f55","#e4f4fb"];
 const nm=p=>esc(S.players[p]?.name),okpic=s=>/^data:image\/jpeg;base64,[\w+/=]+$/.test(s||"");
@@ -179,8 +184,38 @@ const vInv=()=>{const q=qrcode(0,"M");q.addData(lank());q.make();return`<h1>Bjud
 const vGuests=()=>`<h1>Gästerna</h1><p>Ta bort någon som har gått med två gånger eller gått hem.</p><div class="list">${S.order.map(p=>`<div class="row">${av(p)}<b class="fill">${nm(p)}</b>${p===S.host?"Leder":btn("kick","Ta bort","",p,S.phase==="lobby"?"":"disabled")}</div>`).join("")}</div>`;
 const vStart=()=>`<div class="mid">${clock()}<h1>Tolvslaget</h1><p style="font-size:20px">Skanna QR-koden på festen för att gå med.</p><a href="#prova">Prova med låtsasgäster</a></div>`;
 const vLadda=()=>`<div class="mid">${clock()}<h1>${fel?esc(fel):"Hämtar festen"}</h1></div>`;
-const vTv=()=>{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"#"+kod);q.make();return`<div class="tvdel"><div class="list"><h1>${S.res.length?"Ställningen":"Du är kallad. Skanna!"}</h1>${table(S).map(x=>`<div class="row"><span class="num" style="width:1.6em">${S.res.length?x.pl:""}</span>${avk(x.p)}<b class="fill">${nm(x.p)}</b><span class="num">${S.res.length?x.v:""}</span></div>`).join("")}</div><div class="qr">${q.createSvgTag({cellSize:6,margin:18,scalable:true})}</div></div>`};
-function vLobby(){if(tv)return vTv();const first=!S.res.length;return`${clock()}
+// ---------- Tv: egna vyer som fyller hela skärmen. Visar aldrig hemliga ord.
+const gubbar=(l,g)=>`<div class="gubbar">${l.map(p=>`<div class="${g&&!(p in g.ans)?"vant":""}">${avk(p,"md")}<span>${nm(p)}</span></div>`).join("")}</div>`;
+const tvQr=c=>{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"#"+kod);q.make();return`<div class="qr ${c}">${q.createSvgTag({cellSize:6,margin:18,scalable:true})}</div>`};
+function tvVy(){const g=S.game,q=g?.qs?.[g.i],nr=q&&`Uppdrag ${g.i+1} av ${g.qs.length}`,F=S.phase;
+ if(F==="lobby"){const t=table(S),pl=pall(t),rad=x=>`<div class="row"><span class="num" style="width:1.4em">${x.pl}</span>${avk(x.p)}<b class="fill">${nm(x.p)}</b><span class="num">${x.v}</span></div>`;
+  if(!S.res.length)return`<div class="tvr"><div class="mitt">${clock()}<h1>Du är kallad.</h1><p>Rikta mobilkameran mot koden. Juryn väntar.</p></div>${tvQr("")}</div>${S.order.length?gubbar(S.order):""}`;
+  return`<div class="tvr"><div class="mitt" style="justify-items:stretch"><h1>Ställningen</h1>${pl||`<div class="list">${t.map(rad).join("")}</div>`}</div>${pl&&t.length>3?`<div class="list">${t.slice(3).map(rad).join("")}</div>`:""}<div class="row">${tvQr("liten").replace('class="qr','style="margin:0" class="qr')}<p><b>Nästa uppdrag kommer strax.</b><br>Skanna för att hoppa in.</p></div></div>`}
+ if(F==="ask")return`<div class="tvr"><div class="mitt"><h1>${G[g.key].n}</h1><p>${G[g.key].r}</p></div>${g.dbl?`<div class="pts">Final! Den här leken ger dubbla poäng.</div>`:""}${inn(S).length?gubbar(inn(S)):"<h2>Vem vågar vara med? Svara i telefonen.</h2>"}</div>`;
+ if(F==="play"){
+  if(g.key==="samma")return`<div class="tvm">${g.count3?"":gubbar(q.pair)}${brev(nr,`<h1>${esc(q.t)}</h1>`)}${g.count3?`<div class="big tick" id="tick"></div>`:"<p>Titta på varandra. Säg svaret högt när det står NU.</p>"}</div>`;
+  if(g.key==="ord"){const g2=q.pair.filter(p=>p!==q.exp);return`<div class="tvr"><div class="mitt">${gubbar(q.pair)}<h1>${nm(q.exp)} förklarar för ${join(g2.map(nm))}</h1></div><div class="tvm">${g.t0?`<span class="num" id="tid"></span><h1>${g.ok} rätt</h1>`:"<h2>Gör er redo.</h2><p>Ni andra lyssnar efter fusk.</p>"}</div></div>`}
+  if(g.key==="gho")return`<div class="tvm">${brev(nr,`<h1>${join(q.tre.map(esc))}</h1>`)}<p>Vem blir granne, vem får följa med i husvagnen och vem hamnar på en öde ö?</p>${gubbar(svarar(S),g)}</div>`;
+  if(g.key==="bild")return`<div class="tvr"><div class="mitt"><canvas id="bild" width="240" height="240"></canvas></div><div class="tvm"><h1>Vem är det?</h1><p>${nr}</p>${gubbar(svarar(S),g)}</div></div>`;
+  return`<div class="tvm">${vPlay()}${gubbar(svarar(S),g)}</div>`}
+ if(F==="reveal"){
+  if(g.key==="samma")return`<div class="tvm">${vReveal()}</div>`;
+  if(g.key==="ord")return`<div class="tvr"><div class="mitt">${gubbar(q.pair)}<h1>${g.ok} rätt</h1><p>${g.ok?`${join(q.pair.map(nm))} får ${g.ok} poäng var.`:"Juryn sökte efter ord. Det gjorde ni också."}</p></div><div class="tvord">${g.sagda.map(([w,v])=>`<div class="row"><b class="fill">${esc(w)}</b><span>${v?"Rätt":"Pass"}</span></div>`).join("")}</div></div>`;
+  if(g.key==="gho")return`<div class="tvm">${hyllning(`Kände sin partner bäst, ${Math.max(0,...Object.values(g.got))} av 3`,bast(g))}</div><div class="tvpar">${g.pairs.map(x=>`<div><div class="duo tre">${x.filter(p=>A(g,p)).map(p=>`<div class="kort"><div class="who">${av(p,"sm")}<span>${nm(p)}</span></div>${VAL.map((v,i)=>`<div><small>${v}</small><br><b>${esc(q.tre[g.ans[p].m[i]])}</b></div>`).join("")}</div>`).join("")}</div></div>`).join("")}</div>`;
+  if(g.key==="tal"){const l=Object.keys(g.ans).sort((a,b)=>Math.abs(g.ans[a]-q.a)-Math.abs(g.ans[b]-q.a));return`<div class="tvm"><p><b>${esc(q.t)}</b></p><div class="big pop">${q.a}</div>${q.x?`<p>${esc(q.x)}</p>`:""}${hyllning(l.length&&g.ans[l[0]]===q.a?"Exakt rätt, +3 poäng":"Närmast, +2 poäng",bast(g))}<div class="gubbar">${l.map(p=>`<div>${av(p,"md")}<span>${nm(p)}</span><span class="num">${g.ans[p]}</span></div>`).join("")}</div></div>`}
+  return`<div class="tvr">${vReveal()}</div>`}
+ if(F==="done")return`<div class="tvr">${vDone()}</div>`;
+ if(S.promise)return vFinal();
+ const t=table(S),w=t.filter(x=>x.pl===1).map(x=>x.p),pl=pall(t);
+ return`<div class="tvr"><div class="mitt" style="justify-items:stretch"><h1>Kvällens mästare</h1>${pl||gubbar(w)}<p><b>${join(w.map(nm))}.</b> ${omdome(w[0],1,"final")} ${join(w.map(nm))} delar nu ut ett nyårslöfte.</p></div><div class="list">${t.filter(x=>!w.includes(x.p)).map(x=>`<div class="row"><span class="num" style="width:1.4em">${x.pl}</span>${av(x.p)}<div class="fill"><b>${nm(x.p)}</b><span class="jury">${omdome(x.p,0,"final")}</span></div><span class="num">${x.v}</span></div>`).join("")}</div></div>`}
+const A=(g,p)=>g.ans[p];
+let tvLjud=0;const tvBar=()=>document.fullscreenElement?"":btn("tvljud",tvLjud?"Ljud på tv:n: på":"Ljud på tv:n: av")+btn("hel","Helskärm");
+// Krymper texten tills allt får plats på tv:n.
+function passa(){if(!tv)return;const m=$("main");let e=Math.min(innerWidth*.0205,innerHeight*.0365);const lag=e*.45;m.style.setProperty("--e",e+"px");while(e>lag&&(m.scrollHeight>m.clientHeight+1||m.scrollWidth>m.clientWidth+1)){e*=.95;m.style.setProperty("--e",e+"px")}}
+if(tv){addEventListener("resize",passa);document.fonts?.ready.then(passa);document.fonts?.addEventListener?.("loadingdone",passa);document.addEventListener("fullscreenchange",()=>draw());
+ const vaken=()=>navigator.wakeLock?.request("screen").catch(()=>{});vaken();document.addEventListener("visibilitychange",()=>document.hidden||vaken())}
+
+function vLobby(){const first=!S.res.length;return`${clock()}
 <div class="list" style="text-align:center;justify-items:center"><h1>${host()?"Nästa uppdrag?":"Juryn förbereder sig"}</h1>${host()?"":`<p>${S.host?nm(S.host):"Ledaren"} väljer nästa uppdrag. Lägg undan telefonen så länge.</p>`}<div class="crowd" style="justify-content:center">${S.order.map(p=>avk(p,"")).join("")}</div></div>
 ${host()?`${first&&!demo?btn("inv","Bjud in gästerna","go"):""}<div class="lekar">${Object.entries(G).map(([k,g])=>btn("open",g.n,"",k,`style="background:${g.c}"`)).join("")}</div>
 <div class="list">${demo||first?"":btn("inv","Bjud in gästerna","go")}${btn("ext","Lägg in poäng från annan tävling","linje")}${first?"":btn("final","Kora kvällens mästare","linje")}</div>`:""}`}
@@ -196,7 +231,7 @@ function vPlay(){const g=S.game,q=g.qs[g.i],m=g.in[me],mine=g.ans[me];
   return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h2>${my?`Din tur med ${join(q.pair.filter(p=>p!==me).map(nm))}`:`${names} tänker`}</h2>${brev(`Uppdrag ${g.i+1} av ${g.qs.length}`,`<h1>${esc(q.t)}</h1>`)}${g.count3?`<div class="big tick" id="tick" aria-live="assertive"></div>`:`<p>${my?"Titta på varandra, inte på telefonen. Säg svaret högt när det står NU.":"Lyssna noga. Ni andra avgör om det var samma svar."}</p>`}</div>`}
  if(g.key==="ord"){const my=q.exp===me,g2=q.pair.filter(p=>p!==q.exp),klocka=`<div class="row"><span class="num" id="tid" style="font-size:44px"></span><span class="fill"></span><span class="num">${g.ok} rätt</span></div>`;
   if(!g.t0)return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h1>${my?"Du förklarar":`${nm(q.exp)} förklarar`}</h1><p style="font-size:20px">${my?`${join(g2.map(nm))} gissar. Säg inte ordet eller delar av det.`:g2.includes(me)?"Du gissar. Lägg ner telefonen och titta upp.":`${join(g2.map(nm))} gissar. Lyssna efter fusk.`}</p>${my?btn("go","Starta min minut","go"):""}</div>`;
-  return my?`${klocka}<div class="ordet"><h1>${esc(q.w[g.w])}</h1></div><div class="duo">${btn("word","Rätt","ratt","1")}${btn("word","Pass","","")}</div>`:`<div class="mid">${klocka}<h1>${nm(q.exp)} förklarar för ${join(g2.map(p=>p===me?"dig":nm(p)))}</h1></div>`}
+  return my?`${klocka}<div class="ordet"><h1>${esc(q.w[g.w])}</h1></div><div class="duo">${btn("word","Rätt","ratt","1")}${btn("word","Pass","","")}</div>`:`<div class="mid" style="text-align:center"><div class="big stortid" id="tid" role="timer"></div><div class="crowd" style="justify-content:center">${q.pair.map(p=>av(p,"md")).join("")}</div><h1>${nm(q.exp)} förklarar för ${join(g2.map(p=>p===me?"dig":nm(p)))}</h1><p class="num">${g.ok} rätt</p></div>`}
  if(g.key==="gho"){const G3=ui.gho?.i===g.i&&ui.gho.t===q.t?ui.gho:ui.gho={i:g.i,t:q.t,m:[],g:[]},pa=m&&partner(g,me),own=G3.m.length<3,l=own?G3.m:G3.g,n=l.length;
   if(!m)return`<div class="mid"><h1>${join(q.tre.map(esc))}</h1><p style="font-size:20px">Vem blir granne, vem får följa med i husvagnen och vem hamnar på en öde ö?</p></div>`;
   if(mine!==undefined)return`<div class="mid"><h1>Svaret är låst</h1><p style="font-size:20px">Lägg ner telefonen. Snart ser ni hur väl ni känner varandra.</p></div>`;
@@ -266,13 +301,13 @@ function draw(){
  const pts=inGame&&!tv?table(S).find(x=>x.p===me).v:0;
  put("top",inGame&&!tv?`<div class="who">${avk(me,"")}<span>${nm(me)}, ${pts} poäng</span></div>${ui.view?btn("back","Tillbaka","pill"):btn("score","Ställning","pill")}`:"");
  const f=document.activeElement?.id;
- const h=utanKod?vStart():!klar?vLadda():!inGame||ui.view==="me"?vJoin():ui.view==="score"?vScore():ui.view==="ext"?vExt():ui.view==="inv"?vInv():ui.view==="guests"?vGuests():({lobby:vLobby,ask:vAsk,play:vPlay,reveal:vReveal,done:vDone,final:vFinal})[S.phase]();
+ const h=utanKod?vStart():!klar?vLadda():tv?tvVy():!inGame||ui.view==="me"?vJoin():ui.view==="score"?vScore():ui.view==="ext"?vExt():ui.view==="inv"?vInv():ui.view==="guests"?vGuests():({lobby:vLobby,ask:vAsk,play:vPlay,reveal:vReveal,done:vDone,final:vFinal})[S.phase]();
  if(put("main",h)&&f&&$(f)?.matches("input,textarea"))$(f).focus();
  document.querySelectorAll("[data-x]").forEach(e=>e.style.left=e.dataset.x+"%");
- put("bar",vBar());fira();
+ put("bar",tv?tvBar():vBar());if(tv)passa();fira();
  const now=[!!inGame,ui.view,S.phase,g?.key,g?.i,g?.qs?.[g.i]?.t].join();if(now!==scr){scr=now;$("main").scrollTop=0}
  clearInterval(tk);
- if($("tid")){const i=g.i,t=()=>{const e=$("tid");if(!e)return clearInterval(tk);const v=g.t0<0?TID:Math.max(0,g.t0+TID-nu());e.textContent=Math.ceil(v/1000)+" s";
+ if($("tid")){const i=g.i,t=()=>{const e=$("tid");if(!e)return clearInterval(tk);const v=g.t0<0?TID:Math.max(0,g.t0+TID-nu());const s=Math.ceil(v/1000);if(e.textContent!==s+" s"){e.textContent=s+" s";e.classList.toggle("snart",s<=10);if(s>0&&s<=5&&g.t0>0)lat("tick")}
    if(v<=0&&S.phase==="play"&&S.game.i===i){clearInterval(tk);const x=g.qs[i].exp;if(x===me||demo)send({k:"end",p:x,i})}};tk=setInterval(t,200);t()}
  if($("bild")){const q=g.qs[g.i],c=$("bild"),x=c.getContext("2d",{willReadFrequently:true}),im=new Image();im.onload=()=>{if($("bild")!==c)return;x.drawImage(im,0,0,240,240);const src=x.getImageData(0,0,240,240),ut=x.createImageData(240,240);
    clearInterval(tk);const t=()=>{if($("bild")!==c)return clearInterval(tk);const s=g.t0<0?1:Math.min(1,Math.max(0,1-(nu()-g.t0)/KLAR));vrid(src.data,ut.data,s,q.fx);x.putImageData(ut,0,0);if(!s)clearInterval(tk)};tk=setInterval(t,90);t()};im.src=S.players[q.who]?.pic||""}
@@ -281,14 +316,14 @@ function draw(){
 // ---------- Konfetti. Ligger ovanpå, stoppar inga tryck och tar aldrig extra tid.
 let kf=0;const tyst=()=>{cancelAnimationFrame(kf);const c=$("konf");c.width=c.width};
 function konfetti(n){const c=$("konf"),x=c.getContext("2d");cancelAnimationFrame(kf);if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const W=c.width=innerWidth,H=c.height=innerHeight,F=["#c8963a","#f6dd8f","#fff","#c9ced6","#e9c46a","#17141a"];
- const b=[...Array(n)].map((_,i)=>({x:Math.random()*W,y:-20-Math.random()*H*.5,v:H*(.45+Math.random()*.4),s:(Math.random()-.5)*80,r:Math.random()*6,w:5+Math.random()*5,f:F[i%6],st:i%6===0})),t0=performance.now();
+ const b=[...Array(n)].map((_,i)=>({x:Math.random()*W,y:-20-Math.random()*H*.5,v:H*(.45+Math.random()*.4),s:(Math.random()-.5)*80,r:Math.random()*6,w:(5+Math.random()*5)*(tv?2:1),f:F[i%6],st:i%6===0})),t0=performance.now();
  const t=now=>{const s=(now-t0)/1000;x.clearRect(0,0,W,H);if(s>2.6)return;x.globalAlpha=Math.min(1,(2.6-s)*2);for(const p of b){x.save();x.translate(p.x+p.s*s,p.y+p.v*s);x.rotate(p.r+s*4);x.fillStyle=p.f;if(p.st){x.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?3:10;x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.fill()}else x.fillRect(-p.w/2,-p.w,p.w,p.w*2*Math.abs(Math.cos(s*5+p.r)));x.restore()}kf=requestAnimationFrame(t)};kf=requestAnimationFrame(t)}
 // ---------- Ljud, bara från ledarens telefon.
 let ljudPa=ls.get("tolv.ljud")!==0,ac;
 const ton=(f,t,l,v=.16,typ="triangle")=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=typ;o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.015);g.gain.exponentialRampToValueAtTime(.001,n+l);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+l+.05)};
 const LJUD={tick:()=>ton(660,0,.12),nu:()=>[784,988,1175].forEach(f=>ton(f,0,.5)),ratt:()=>[523,659,784,1047].forEach((f,i)=>ton(f,i*.07,.3)),fel:()=>[330,262].forEach((f,i)=>ton(f,i*.16,.3)),slut:()=>[440,440,330].forEach((f,i)=>ton(f,i*.18,.3,.18,"square")),vinst:()=>{[392,392,392,523].forEach((f,i)=>ton(f,[0,.14,.28,.42][i],i<3?.13:.5));[659,784,1047].forEach(f=>ton(f,.95,1.1))}};
-const lat=n=>{if(!host()||!ljudPa||!ac||ac.state!=="running")return;LJUD[n]()};
-document.addEventListener("pointerdown",()=>{if(!led||tv)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
+const lat=n=>{if(!(tv?tvLjud:host()&&ljudPa)||!ac||ac.state!=="running")return;LJUD[n]()};
+document.addEventListener("pointerdown",()=>{if(!led&&!tv)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
 let scen="";function fira(){const g=S.game,k=[S.phase,g?.key,g?.i,S.phase==="reveal"||S.phase==="play"?g?.qs?.[g.i]?.t:"",!!S.promise].join();if(k===scen)return;const forst=!scen;scen=k;tyst();if(forst)return;
  if(S.phase==="reveal"){const bra=g.key==="samma"?g.same:g.key==="ord"?g.ok:bast(g).length;if(bra)konfetti(70);lat(g.key==="ord"?"slut":bra?"ratt":"fel")}
  if(S.phase==="done"||S.phase==="final"){konfetti(S.phase==="final"?200:130);lat("vinst")}}
@@ -301,13 +336,14 @@ function vrid(a,b,s,fx){const N=240,k=1+Math.round(s*46);for(let y=0;y<N;y++)for
   else{const i=x/40|0,j=y/40|0;X=x+s*40*((i*3+j*5)%6-i)*1;Y=y+s*40*((i*5+j*1+2)%6-j)}
   X=Math.max(0,Math.min(239,X|0));Y=Math.max(0,Math.min(239,Y|0));const o=(y*N+x)*4,p=(Y*N+X)*4;b[o]=a[p];b[o+1]=a[p+1];b[o+2]=a[p+2];b[o+3]=255}}
 
+const viaImg=f=>new Promise((ok,nej)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=nej;i.src=URL.createObjectURL(f)});
 const go=v=>{tyst();ui.view=v;ui.err="";ui.sure=0;draw()};
 const act={
- adult:v=>{ui.d.adult=!!v;draw()},pic:()=>$("file").click(),
+ adult:v=>{ui.d.adult=!!v;if(!ui.edit)utkast.set(ui.d);draw()},pic:()=>$("file").click(),
  join(){const d=ui.d,y=+d.year,n=(d.name||"").trim();ui.dup=S.order.find(p=>p!==me&&S.players[p].name.toLowerCase()===n.toLowerCase());ui.err=!n?"Skriv ditt namn för att gå med.":d.year&&!(y>1919&&y<2027)?"Skriv födelseåret med fyra siffror, till exempel 1985.":ui.dup?"Det finns redan någon med det namnet. Lägg till en bokstav om ni är två.":"";
   if(ui.err)return draw();const neu=!S.players[me];ui.edit=0;ui.view="";send({k:"join",p:me,d:{name:n,adult:d.adult,pic:d.pic||"",year:y||0,fact:(d.fact||"").trim()}});if(neu&&demo)B.forEach(b=>S.players[b.id]||send({k:"join",p:b.id,d:{...b.d,pic:ansikte(+b.id.slice(3))}}))},
  score:()=>go("score"),back:()=>go(["score","inv"].includes(ui.view)?"":ui.view==="ext"&&!ui.ext.old?"":"score"),me:()=>{ui.d={...S.players[me],year:S.players[me].year||""};ui.edit=1;go("me")},
- sure:()=>{ui.sure=1;draw()},wipe:()=>{ui.d={adult:true};ui.sure=0;ui.view="";send({k:"reset"})},
+ sure:()=>{ui.sure=1;draw()},wipe:()=>{ui.d={adult:true};utkast.set(null);ui.sure=0;ui.view="";send({k:"reset"})},
  inv:()=>go("inv"),guests:()=>go("guests"),kick:p=>send({k:"kick",p}),take:p=>{me=p;spara();ui.err=ui.dup="";ui.edit=0;ui.view="";draw()},
  share:async()=>{const url=lank();try{if(navigator.share)await navigator.share({title:"Tolvslaget",url});else{await navigator.clipboard.writeText(url);ui.kop=1;draw()}}catch{}},
  open:g=>send({k:"open",g}),dbl:v=>send({k:"dbl",v:v?1:0}),go:()=>send({k:"go",p:me,i:S.game.i}),end:()=>send({k:"end",p:me,i:S.game.i}),word:v=>send({k:"word",p:me,i:S.game.i,n:S.game.w,v:!!v}),
@@ -318,6 +354,7 @@ const act={
  show:()=>send({k:"show",i:S.game.i}),swap:()=>send({k:"swap",i:S.game.i}),count:()=>send({k:"count",i:S.game.i,}),judge:v=>send({k:"judge",i:S.game.i,v:!!v}),
  next:()=>{ui.slid=50;send({k:"next",i:S.game.i,id:uid()})},lobby:()=>send({k:"lobby"}),final:()=>{ui.to=ui.lofte="";send({k:"final"})},
  ljud:v=>{ljudPa=!!v;ls.set("tolv.ljud",v?1:0);draw();if(v)lat("ratt")},
+ tvljud:()=>{tvLjud=!tvLjud;draw();setTimeout(()=>lat("ratt"),200)},hel:()=>document.documentElement.requestFullscreen?.().catch(()=>{}),
  best:v=>send({k:"best",v:+v}),
  ext:()=>{ui.ext={id:uid(),n:"",pts:{},ord:[]};go("ext")},edit:id=>{const r=S.res.find(r=>r.id===id);ui.ext={id,n:r.n,pts:{...r.pts},ord:[],old:1};go("ext")},
  rank:p=>{const x=ui.ext;x.pts[p]=[10,7,5,3][x.ord.length]??1;x.ord.push(p);draw()},inc:p=>{ui.ext.pts[p]=Math.min(10,(ui.ext.pts[p]||0)+1);draw()},dec:p=>{ui.ext.pts[p]=Math.max(0,(ui.ext.pts[p]||0)-1);draw()},
@@ -327,7 +364,7 @@ const act={
  promise(){ui.err=!ui.to?"Välj vem som ska få löftet.":!(ui.lofte||"").trim()?"Skriv ett löfte eller ta ett förslag.":"";ui.err?draw():send({k:"promise",p:me,to:ui.to,t:ui.lofte.trim()})}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)act[b.dataset.a](b.dataset.v)});
 // Sparar utkast utan att rita om fältet som någon skriver i.
-document.addEventListener("input",e=>{const t=e.target,v=t.value;if(["name","year","fact"].includes(t.id))ui.d[t.id]=v;if(t.id==="extn")ui.ext.n=v;if(t.id==="lofte")ui.lofte=v;if(t.id==="slid"){ui.slid=+v;$("val").textContent=v}});
-document.addEventListener("change",async e=>{if(e.target.id!=="file"||!e.target.files[0])return;try{const b=await createImageBitmap(e.target.files[0]),s=Math.min(b.width,b.height),c=document.createElement("canvas");c.width=c.height=240;c.getContext("2d").drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,240,240);ui.d.pic=c.toDataURL("image/jpeg",.75);ui.err=""}catch{ui.err="Bilden gick inte att läsa. Prova en annan."}draw()});
+document.addEventListener("input",e=>{const t=e.target,v=t.value;if(["name","year","fact"].includes(t.id)){ui.d[t.id]=v;if(!ui.edit)utkast.set(ui.d)}if(t.id==="extn")ui.ext.n=v;if(t.id==="lofte")ui.lofte=v;if(t.id==="slid"){ui.slid=+v;$("val").textContent=v}});
+document.addEventListener("change",async e=>{if(e.target.id!=="file"||!e.target.files[0])return;try{const fil=e.target.files[0],b=window.createImageBitmap?await createImageBitmap(fil).catch(()=>viaImg(fil)):await viaImg(fil),s=Math.min(b.width,b.height),c=document.createElement("canvas");c.width=c.height=240;c.getContext("2d").drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,240,240);ui.d.pic=c.toDataURL("image/jpeg",.75);ui.err="";if(!ui.edit)utkast.set(ui.d)}catch{ui.err="Bilden gick inte att läsa. Prova en annan."}draw()});
 draw();bots();synk();
 }
