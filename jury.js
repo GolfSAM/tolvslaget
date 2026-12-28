@@ -1,0 +1,8 @@
+// Juryns röst. Högtidlig mot vinnaren, syrlig mot resten. Barn får alltid snälla omdömen.
+const JURY={
+vinst:["Juryn reser sig.","En prestation för historieböckerna.","Må detta ögonblick bevaras i guld.","Juryn har inget att tillägga, bara att buga.","Kvällen har fått en gestalt att se upp till.","Med vördnad noteras segern i protokollet.","Så ser storhet ut. Vi andra får titta på."],
+resten:["Juryn har sett bättre. Senast i dag.","Deltagandet är noterat. Det är också allt som är noterat.","En insats helt utan risk för höjdskräck.","Juryn uppskattar modet att visa upp det där.","Det var i alla fall nära till botten.","Stabilt. På samma sätt som en sten är stabil.","Juryn utgår från att det var taktik.","Det finns fler lekar. Tyvärr.","Vi säger att det var solen i ögonen.","En tydlig förbättring väntas. Någon gång.","Juryn skickar en blomma. En liten.","Poängen räckte till ett artigt nick.","Någon måste göra de andra glada. Tack.","Klart godkänt, om kravet var att närvara.","Juryn räknade två gånger. Av medlidande."],
+barn:["Juryn är imponerad!","Vilken stjärna!","De vuxna bör se upp.","Snyggt kämpat!","Juryn hejar på dig."],
+ratt:["Juryn nickar högtidligt.","Utmärkt. Det förs till protokollet.","Juryn bugar lätt.","Strålande omdöme.","En värdig insats."],
+fel:["Juryn låtsas att den inte såg.","Modigt. Fel, men modigt.","Juryn tar en klunk och säger inget.","Det där svaret stannar mellan oss.","Intressant teori.","Juryn har skrivit ner det, för att skratta senare.","Så kan man också tänka. Tydligen.","Noll poäng, full självkänsla.","Juryn ber om en stunds tystnad."],
+felBarn:["Nästa sitter!","Nära! Juryn hejar på dig.","Bra försök!"]};

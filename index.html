@@ -1,11 +1,16 @@
 <!DOCTYPE html>
 <html lang="sv"><head><meta charset="utf-8">
 <title>Tolvslaget</title>
-<meta name="claude:search" content="Partyspel på svenska för nyårsfesten. Gästerna går med med namn och selfie, svarar kort i telefonen i sju lekar och följer ställningen. Ledaren startar lekar, är med själv och lägger in poäng från andra tävlingar. Starka färgfält, en för varje lek, och en klocka som närmar sig midnatt.">
+<meta name="claude:search" content="Partyspel på svenska för nyårsfesten. Gästerna går med med namn och selfie, svarar kort i telefonen i sju lekar och följer ställningen. Ledaren startar lekar, är med själv och lägger in poäng från andra tävlingar. Svart och guld med en egen stark färg för varje lek, gästernas selfies i förgyllda ramar, prispall och en klocka som närmar sig midnatt.">
+<meta name="theme-color" content="#0d0b0e">
+<link rel="icon" href="ikon.png"><link rel="apple-touch-icon" href="ikon.png">
+<meta name="apple-mobile-web-app-title" content="Tolvslaget">
+<meta property="og:title" content="Tolvslaget"><meta property="og:description" content="Du är kallad. Juryn väntar.">
+<meta property="og:image" content="https://golfsam.github.io/tolvslaget/delning.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
-:root{color-scheme:light;--ink:#3b0a1e;--bg:#c4122f;--fg:#fff;--soft:#a30d26;--pink:#ff9ec0;--yel:#ffd23f;--blue:#8fd3f4;--ora:#ff8f55;--ice:#e4f4fb;--mint:#8fe0c0;--lila:#cdb0f7}
+:root{color-scheme:dark;--ink:#17141a;--bg:#0d0b0e;--fg:#fff;--soft:#2a252d;--guld:#e9c46a;--g:linear-gradient(135deg,#9a6f22,#f6dd8f 45%,#c8963a 70%,#fff1bd);--gk:linear-gradient(135deg,#c8963a,#f6dd8f 45%,#dcb055 75%,#fff1bd);--pink:#ff9ec0;--yel:#ffd23f;--blue:#8fd3f4;--ora:#ff8f55;--ice:#e4f4fb;--mint:#8fe0c0;--lila:#cdb0f7}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:500 17px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;transition:background .3s}
@@ -21,8 +26,8 @@ h1{font-size:clamp(28px,8.4vw,44px);overflow-wrap:break-word;hyphens:auto}h2{fon
 button,input,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer;min-height:48px;border-radius:14px;padding:10px 18px;background:#fff;color:var(--ink);font-weight:700}
 button:disabled{opacity:.5;cursor:default}
-button.go{background:var(--ink);color:#fff;font-size:19px;min-height:58px;width:100%}
-body:not([data-g]) button.go{background:var(--yel);color:var(--ink)}
+button.go{border-radius:29px;background:#0d0b0e;color:#f6dd8f;font-size:19px;min-height:58px;width:100%}
+body:not([data-g]) button.go{background:var(--gk);color:#1b1206}
 button.txt{background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:8px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}body:not([data-g]) :focus-visible{outline-color:#fff}
 input[type=text],input[type=number],textarea{width:100%;min-height:52px;border:0;border-radius:14px;padding:12px 16px;background:#fff;color:var(--ink);font-size:17px}
@@ -32,21 +37,31 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 #main{flex:1;overflow-y:auto;padding-block:10px 24px;display:flex;flex-direction:column;gap:20px}
 #bar{flex:none;padding-block:10px 16px;display:grid;gap:4px;text-align:center}#bar:empty{display:none}#bar .txt{font-size:15px;padding:6px 7px}#bar>div:not(.duo){display:flex;justify-content:center;flex-wrap:wrap}
 .mid{margin-block:auto;display:grid;gap:20px}
-.av{width:44px;height:44px;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;font:400 19px "Bagel Fat One",Figtree,sans-serif;color:var(--ink);flex:none}
-.sm{width:30px;height:30px;font-size:14px}.xl{width:104px;height:104px;font-size:44px}
+.av{box-sizing:border-box;width:46px;height:46px;padding:3px;background:linear-gradient(var(--c,#fff),var(--c,#fff)) content-box,var(--g);border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;font:400 19px "Bagel Fat One",Figtree,sans-serif;color:var(--ink);flex:none}
+.sm{width:34px;height:34px;padding:2px;font-size:14px}.md{width:66px;height:66px;padding:4px;font-size:27px}.xl{width:132px;height:132px;padding:6px;font-size:54px}
 .who{display:flex;align-items:center;gap:10px;font-weight:700}
-.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.names button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;min-height:66px;overflow-wrap:anywhere}
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.names button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:18px;font-size:15px;line-height:1.2;overflow-wrap:anywhere}.names .av{width:min(22vw,88px);height:min(22vw,88px);padding:4px;font-size:34px}.manga .av{width:58px;height:58px;font-size:24px}.names [aria-pressed=true]{background:var(--gk)}
 .crowd{display:flex;flex-wrap:wrap;gap:8px}
 .list{display:grid;gap:12px}
 .row{display:flex;align-items:center;gap:12px}.row>.fill{flex:1}
 .num{font:400 23px "Bagel Fat One",Figtree,sans-serif;font-variant-numeric:tabular-nums}
-.pts{background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;font-weight:700}
+.pts{border:1.5px solid var(--guld);background:#0d0b0e;color:#fff;border-radius:14px;padding:12px 16px;font-weight:700}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--soft);border-radius:18px;padding:6px}
 .seg button{background:none;color:inherit}.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
-.game{display:grid;gap:2px;text-align:left;padding:15px 18px;border-radius:0;margin-inline:-20px;color:var(--ink);font-weight:500}
-.game b{font:400 24px/1.1 "Bagel Fat One",Figtree,sans-serif}
-.clock{flex:none;width:min(42vw,170px);margin:auto;display:block}
+.lekar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lekar button{min-height:76px;color:var(--ink);text-align:left;padding:10px 14px;font:400 20px/1.1 "Bagel Fat One",Figtree,sans-serif}.lekar button:last-child:nth-child(odd){grid-column:1/-1;min-height:62px}
+button.linje{background:none;color:inherit;border:1.5px solid #c9ced6;border-radius:24px}button.pill{background:none;color:inherit;border:1.5px solid;border-radius:22px;min-height:44px;font-size:15px;padding:6px 16px}body:not([data-g]) button.pill{color:var(--guld)}
+.brev{background:var(--g);padding:4px;border-radius:20px;color:#fff}.brev>div{background:#0d0b0e;border-radius:16px;padding:22px 18px 24px;text-align:center;display:grid;gap:10px;justify-items:center}.brev p{color:var(--guld);font-weight:700;font-size:15px}.brev .who{color:#fff;text-align:left}
+.brev.vin>div{padding:14px 12px;gap:10px}.brev.vin .crowd{justify-content:center}
+.mitt{display:grid;gap:8px;justify-items:center;text-align:center}
+.jury{font-size:15px;line-height:1.35;opacity:.85;display:block;font-weight:500}
+.kr{position:relative;display:inline-grid}.kr>svg{position:absolute;left:50%;top:0;width:62%;transform:translate(-50%,-62%)}
+.pall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;text-align:center;padding-top:26px}.pall>div{display:grid;justify-items:center;gap:6px}.pall b{overflow-wrap:anywhere;line-height:1.15}.pall i{font-style:normal;width:100%;border-radius:12px 12px 0 0;color:var(--ink);display:grid;place-content:center;font-weight:800;font-size:15px}.pall i span{font:400 36px/1 "Bagel Fat One",Figtree,sans-serif}
+.p1 i{height:128px;background:var(--g)}.p2 i{height:88px;background:var(--si)}.p3 i{height:68px;background:var(--br)}.p2 .av{--g:var(--si)}.p3 .av{--g:var(--br)}.p1 .av{width:112px;height:112px;padding:6px;font-size:46px}.p2 .av,.p3 .av{width:84px;height:84px;padding:5px;font-size:34px}
+.pall{--si:linear-gradient(135deg,#7f8894,#f3f5f8 45%,#a9b1bc 72%,#fff);--br:linear-gradient(135deg,#7c4320,#e3a878 45%,#a8622f 72%,#f6d2b3)}
+.svarat{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700}.svarat .av+.av{margin-left:-14px}
+#konf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.clock{flex:none;width:min(34vw,136px);margin:0 auto;display:block}
 .slide{display:grid;gap:14px;text-align:center}.slide{gap:8px}.slide .big{font-size:clamp(72px,14vh,128px);line-height:1}
 input[type=range]{appearance:none;width:100%;height:56px;background:none;margin:0;touch-action:none}
 input[type=range]::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:var(--ink)}
@@ -62,22 +77,23 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 .tick{font-size:min(46vw,210px);text-align:center;line-height:1}
 .step{display:flex;align-items:center;gap:6px}.step button{width:48px;padding:0;font-size:22px}.step .num{width:36px;text-align:center}
 #bild{display:block;width:min(100%,38vh);aspect-ratio:1;margin-inline:auto;border-radius:24px;flex:none}
-.tat{gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.tat button{min-height:50px;padding:6px 8px;justify-content:center;text-align:center}
+.tat{gap:8px}.tat button{min-height:50px;padding:6px 8px;justify-content:center;border-radius:14px}
 .ordet{flex:1;display:grid;place-items:center;text-align:center;background:#fff;border-radius:24px;padding:20px;min-height:150px}.ordet h1{font-size:clamp(30px,10vw,52px)}
 button.stor{min-height:72px;font-size:20px}button.ratt{background:var(--ink);color:#fff}
 .duo.tre{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.duo>.kort{background:#fff}
-.tv header{display:none}.tv #main{max-width:1200px;font-size:26px;padding-block:32px}.tv #bar{font-size:24px;max-width:1200px}.tv h1{font-size:clamp(40px,5vw,76px)}.tv .av{width:64px;height:64px;font-size:28px}.tv .sm{width:48px;height:48px}.tv .xl{width:200px;height:200px}.tv small{font-size:20px}.tv #bild{width:min(100%,68vh)}.tvdel{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;align-items:start}
+.tv header{display:none}.tv #main{max-width:1200px;font-size:26px;padding-block:32px}.tv #bar{font-size:24px;max-width:1200px}.tv h1{font-size:clamp(40px,5vw,76px)}.tv .av{width:64px;height:64px;font-size:28px}.tv .sm{width:52px;height:52px}.tv .md{width:110px;height:110px}.tv .xl{width:210px;height:210px}.tv .jury{font-size:22px}.tv .brev p{font-size:22px}.tv .pall{max-width:760px;margin-inline:auto;width:100%}.tv small{font-size:20px}.tv #bild{width:min(100%,68vh)}.tvdel{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;align-items:start}
 .qr{background:#fff;border-radius:14px;padding:8px;width:min(100%,340px);margin-inline:auto}.qr svg{display:block;width:100%;height:auto}
 a{color:inherit}
-.demo{background:var(--ink);color:#fff;font-size:14px;padding:7px 16px;text-align:center}
+.demo{background:#1d191f;color:#f6dd8f;font-size:14px;padding:7px 16px;text-align:center}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 @keyframes pop{from{transform:scale(.6)}to{transform:none}}.pop{animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="demo" id="demo">Provläge: låtsasgästerna svarar själva.</div>
-<header id="top"></header><main id="main"></main><footer id="bar"></footer>
-<script src="qr.js?v=2"></script>
-<script src="fragor.js?v=2"></script>
-<script src="fest.js?v=2"></script>
-<script src="spel.js?v=2"></script>
+<header id="top"></header><main id="main"></main><footer id="bar"></footer><canvas id="konf" aria-hidden="true"></canvas>
+<script src="qr.js?v=3"></script>
+<script src="fragor.js?v=3"></script>
+<script src="fest.js?v=3"></script>
+<script src="jury.js?v=3"></script>
+<script src="spel.js?v=3"></script>
 </body></html>

@@ -15,7 +15,7 @@ const G={
  tal:{n:"0–100",s:"Gissa en udda siffra",r:"Svaret är alltid ett tal mellan 0 och 100. Närmast får mest.",c:"var(--yel)"},
  fore:{n:"Före eller efter?",s:"Hände det innan någon här föddes?",r:"Du får en händelse och en person i rummet. Hände det före eller efter att personen föddes?",c:"var(--blue)"},
  samma:{n:"Samma tanke",s:"Säg samma sak samtidigt, i par",r:"Appen lottar par. När det är er tur räknar telefonen ner och ni säger ert svar högt samtidigt.",c:"var(--ora)",f:1},
- gho:{n:"Granne, husvagn, öde ö",s:"Känner du din partner?",r:"Appen lottar par. Ni får tre namn. Välj vem som blir din granne, vem du tar med på husvagnssemester och vem som hamnar på en öde ö. Gissa sedan hur din partner valde.",c:"var(--mint)"},
+ gho:{n:"Granne, husvagn, öde ö",s:"Känner du din partner?",r:"Appen lottar par. Ni får tre namn. Välj vem som blir din granne, vem du tar med på husvagnssemester och vem som hamnar på en öde ö. Gissa sedan hur din partner valde.",c:"var(--mint)"},
  ord:{n:"Ordet på bordet",s:"Förklara så många ord du hinner",r:"Appen lottar par. Den ena förklarar orden utan att säga dem, den andra gissar. Ni har 60 sekunder och byter sedan roller. Ni andra lyssnar efter fusk.",c:"var(--lila)"},
  bild:{n:"Vem är det?",s:"Känn igen den förvridna selfien",r:"En selfie från någon i rummet blir långsamt tydligare. Tryck på rätt namn så fort du vet. Du har bara en gissning.",c:"var(--ice)"}};
 const TID=60000,KLAR=24000,VAL=["Granne","Husvagn","Öde ö"];
@@ -147,13 +147,24 @@ const ui={view:"",d:{adult:true},ext:null,slid:50};
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 const cols=["#ff9ec0","#ffd23f","#8fd3f4","#ff8f55","#e4f4fb"];
 const nm=p=>esc(S.players[p]?.name),okpic=s=>/^data:image\/jpeg;base64,[\w+/=]+$/.test(s||"");
-const av=(p,c="")=>{const x=S.players[p]||{};return okpic(x.pic)?`<img class="av ${c}" src="${x.pic}" alt="">`:`<span class="av ${c}" style="background:${cols[S.order.indexOf(p)%5]};box-shadow:inset 0 0 0 2px #3b0a1e" aria-hidden="true">${esc((x.name||"?")[0].toUpperCase())}</span>`};
+const av=(p,c="")=>{const x=S.players[p]||{};return okpic(x.pic)?`<img class="av ${c}" src="${x.pic}" alt="">`:`<span class="av ${c}" style="--c:${cols[(S.order.indexOf(p)+5)%5]}" aria-hidden="true">${esc((x.name||"?")[0].toUpperCase())}</span>`};
+const KRONA='<svg aria-hidden="true" viewBox="0 0 80 46"><path d="M6 42L2 12l18 14L40 2l20 24 18-14-4 30z" fill="#f0cd74" stroke="#8a6018" stroke-width="2" stroke-linejoin="round"/><circle cx="40" cy="30" r="4" fill="#c4122f"/><circle cx="22" cy="33" r="3" fill="#fff"/><circle cx="58" cy="33" r="3" fill="#fff"/></svg>';
+// Den som leder bär krona hela kvällen.
+const kung=p=>{const t=table(S);return t[0]?.v>0&&t.find(x=>x.p===p)?.pl===1};
+const avk=(p,c="")=>kung(p)?`<span class="kr">${av(p,c)}${KRONA}</span>`:av(p,c);
+// Samma omdöme på alla skärmar: valet styrs av vem det gäller och vilken omgång det är.
+const ord1=(lista,nyckel)=>{let h=7;for(const c of nyckel)h=(h*31+c.charCodeAt())>>>0;return lista[h%lista.length]};
+const omdome=(p,vann,k)=>vann?ord1(JURY.vinst,k+p):S.players[p]?.adult?JURY.resten[(ord1([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14],k)+S.order.indexOf(p))%JURY.resten.length]:ord1(JURY.barn,k+p);
+const brev=(topp,inne)=>`<div class="brev"><div>${topp?`<p>${topp}</p>`:""}${inne}</div></div>`;
+const bast=g=>{const m=Math.max(0,...Object.values(g.got||{}));return m?Object.keys(g.got).filter(p=>g.got[p]===m&&S.players[p]):[]};
+const hyllning=(t,ps)=>ps.length?`<div class="brev vin"><div><p>${t}</p><div class="crowd">${ps.map(p=>av(p,(ps.length>4?"":"md")+" pop")).join("")}</div></div></div>`:"";
+const pall=t=>t.length<3||!t[0].v?"":`<div class="pall">${[1,0,2].map(i=>`<div class="p${i+1}">${i?av(t[i].p):avk(t[i].p)}<b>${nm(t[i].p)}</b><i><span>${t[i].pl}</span>${t[i].v} poäng</i></div>`).join("")}</div>`;
 const who=(p,x="")=>`<div class="who">${av(p,"sm")}<span>${nm(p)}${x}</span></div>`;
 const join=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" och "+a.at(-1);
 const btn=(a,t,c="",v="",x="")=>`<button type="button" class="${c}" data-a="${a}" data-v="${esc(v)}" ${x}>${t}</button>`;
 const host=()=>S.host===me&&led;
-const clock=()=>{const m=Math.min(55,20+S.res.length*5),a=m*6,h=330+m/2;return`<svg class="clock" viewBox="-110 -110 220 220" role="img" aria-label="Klockan närmar sig midnatt"><circle r="106" fill="#ffd23f"/><circle r="90" fill="#fff"/>${[...Array(12)].map((_,i)=>`<circle cx="${(74*Math.sin(i*Math.PI/6)).toFixed(1)}" cy="${(-74*Math.cos(i*Math.PI/6)).toFixed(1)}" r="${i?5:11}" fill="${i?"#3b0a1e":"#c4122f"}"/>`).join("")}<path d="M0 8V-44" stroke="#3b0a1e" stroke-width="13" stroke-linecap="round" transform="rotate(${h})"/><path d="M0 10V-66" stroke="#c4122f" stroke-width="8" stroke-linecap="round" transform="rotate(${a})"/><circle r="10" fill="#3b0a1e"/></svg>`};
-const got=()=>{const g=S.game;if(!g.in[me])return"";const n=g.got[me]||0;return`<p class="pts pop" role="status">${n?`Du fick ${n} poäng`:"Inga poäng den här gången"}</p>`};
+const clock=()=>{const m=Math.min(59,20+S.res.length*5);return`<svg class="clock" viewBox="-110 -110 220 220" role="img" aria-label="Klockan närmar sig midnatt"><defs><linearGradient id="gu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a6f22"/><stop offset=".45" stop-color="#f6dd8f"/><stop offset=".7" stop-color="#c8963a"/><stop offset="1" stop-color="#fff1bd"/></linearGradient></defs><circle r="106" fill="url(#gu)"/><circle r="90" fill="#0d0b0e"/><circle r="84" fill="none" stroke="#c9ced6" stroke-width="1.5"/>${[...Array(11)].map((_,i)=>`<circle cx="${(66*Math.sin((i+1)*Math.PI/6)).toFixed(1)}" cy="${(-66*Math.cos((i+1)*Math.PI/6)).toFixed(1)}" r="${(i+1)%3?3:4.5}" fill="#e9c46a"/>`).join("")}<path d="M0-80l6 14 14 6-14 6-6 14-6-14-14-6 14-6z" fill="#e9c46a"/><path d="M0 6V-40" stroke="#fff" stroke-width="10" stroke-linecap="round" transform="rotate(${330+m/2})"/><path d="M0 8V-60" stroke="#d9a441" stroke-width="7" stroke-linecap="round" transform="rotate(${m*6})"/><circle r="9" fill="#fff"/></svg>`};
+const got=()=>{const g=S.game;if(!g.in[me])return"";const n=g.got[me]||0,k=g.key+g.i+me,b=!S.players[me].adult;return`<p class="pts pop" role="status">${n?`+${n} poäng. ${ord1(b?JURY.barn:JURY.ratt,k)}`:`Inga poäng. ${ord1(b?JURY.felBarn:JURY.fel,k)}`}</p>`};
 
 function vJoin(){const d=ui.d;return`<h1>${ui.edit?"Dina uppgifter":"Välkommen till Tolvslaget"}</h1>
 <label>Vad heter du?<input type="text" id="name" maxlength="14" autocomplete="given-name" value="${esc(d.name)}"></label>
@@ -168,11 +179,11 @@ const vInv=()=>{const q=qrcode(0,"M");q.addData(lank());q.make();return`<h1>Bjud
 const vGuests=()=>`<h1>Gästerna</h1><p>Ta bort någon som har gått med två gånger eller gått hem.</p><div class="list">${S.order.map(p=>`<div class="row">${av(p)}<b class="fill">${nm(p)}</b>${p===S.host?"Leder":btn("kick","Ta bort","",p,S.phase==="lobby"?"":"disabled")}</div>`).join("")}</div>`;
 const vStart=()=>`<div class="mid">${clock()}<h1>Tolvslaget</h1><p style="font-size:20px">Skanna QR-koden på festen för att gå med.</p><a href="#prova">Prova med låtsasgäster</a></div>`;
 const vLadda=()=>`<div class="mid">${clock()}<h1>${fel?esc(fel):"Hämtar festen"}</h1></div>`;
-const vTv=()=>{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"#"+kod);q.make();return`<div class="tvdel"><div class="list"><h1>${S.res.length?"Ställningen":"Skanna och gå med"}</h1>${table(S).map(x=>`<div class="row"><span class="num" style="width:1.6em">${x.pl}</span>${av(x.p)}<b class="fill">${nm(x.p)}</b><span class="num">${x.v}</span></div>`).join("")}</div><div class="qr">${q.createSvgTag({cellSize:6,margin:18,scalable:true})}</div></div>`};
+const vTv=()=>{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"#"+kod);q.make();return`<div class="tvdel"><div class="list"><h1>${S.res.length?"Ställningen":"Du är kallad. Skanna!"}</h1>${table(S).map(x=>`<div class="row"><span class="num" style="width:1.6em">${S.res.length?x.pl:""}</span>${avk(x.p)}<b class="fill">${nm(x.p)}</b><span class="num">${S.res.length?x.v:""}</span></div>`).join("")}</div><div class="qr">${q.createSvgTag({cellSize:6,margin:18,scalable:true})}</div></div>`};
 function vLobby(){if(tv)return vTv();const first=!S.res.length;return`${clock()}
-<div class="list" style="text-align:center;justify-items:center"><h1>${host()?"Vad ska vi leka?":"Snart dags"}</h1>${host()?"":`<p>${S.host?nm(S.host):"Ledaren"} väljer nästa lek. Lägg undan telefonen så länge.</p>`}<div class="crowd" style="justify-content:center">${S.order.map(p=>av(p,"sm")).join("")}</div></div>
-${host()?`<div style="display:grid">${Object.entries(G).map(([k,g])=>btn("open",`<b>${g.n}</b><span>${g.s}</span>`,"game",k,`style="background:${g.c}"`)).join("")}</div>
-<div class="list">${demo?"":btn("inv","Bjud in gästerna")}${btn("ext","Lägg in poäng från en annan tävling")}${first?"":btn("final","Avsluta och kora vinnaren")}</div>`:""}`}
+<div class="list" style="text-align:center;justify-items:center"><h1>${host()?"Nästa uppdrag?":"Juryn förbereder sig"}</h1>${host()?"":`<p>${S.host?nm(S.host):"Ledaren"} väljer nästa uppdrag. Lägg undan telefonen så länge.</p>`}<div class="crowd" style="justify-content:center">${S.order.map(p=>avk(p,"")).join("")}</div></div>
+${host()?`${first&&!demo?btn("inv","Bjud in gästerna","go"):""}<div class="lekar">${Object.entries(G).map(([k,g])=>btn("open",g.n,"",k,`style="background:${g.c}"`)).join("")}</div>
+<div class="list">${demo||first?"":btn("inv","Bjud in gästerna","go")}${btn("ext","Lägg in poäng från annan tävling","linje")}${first?"":btn("final","Kora kvällens mästare","linje")}</div>`:""}`}
 
 function vAsk(){const g=S.game,m=G[g.key],a=g.in[me];return`<div class="mid"><h1>${m.n}</h1><p style="font-size:20px">${m.r}</p>
 ${tv?"":`<div class="seg" role="group" aria-label="Vill du vara med?">${btn("opt","Jag är med","","1",`aria-pressed="${a===true}"`)}${btn("opt","Jag vilar","","",`aria-pressed="${a===false}"`)}</div>`}
@@ -182,7 +193,7 @@ ${host()?`<div class="list"><b>Räknas som</b><div class="seg" role="group" aria
 
 function vPlay(){const g=S.game,q=g.qs[g.i],m=g.in[me],mine=g.ans[me];
  if(g.key==="samma"){const my=q.pair.includes(me),names=join(q.pair.map(nm));
-  return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h2>${my?`Din tur med ${join(q.pair.filter(p=>p!==me).map(nm))}`:`${names} tänker`}</h2><h1>${esc(q.t)}</h1>${g.count3?`<div class="big tick" id="tick" aria-live="assertive"></div>`:`<p>${my?"Titta på varandra, inte på telefonen. Säg svaret högt när det står NU.":"Lyssna noga. Ni andra avgör om det var samma svar."}</p>`}</div>`}
+  return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h2>${my?`Din tur med ${join(q.pair.filter(p=>p!==me).map(nm))}`:`${names} tänker`}</h2>${brev(`Uppdrag ${g.i+1} av ${g.qs.length}`,`<h1>${esc(q.t)}</h1>`)}${g.count3?`<div class="big tick" id="tick" aria-live="assertive"></div>`:`<p>${my?"Titta på varandra, inte på telefonen. Säg svaret högt när det står NU.":"Lyssna noga. Ni andra avgör om det var samma svar."}</p>`}</div>`}
  if(g.key==="ord"){const my=q.exp===me,g2=q.pair.filter(p=>p!==q.exp),klocka=`<div class="row"><span class="num" id="tid" style="font-size:44px"></span><span class="fill"></span><span class="num">${g.ok} rätt</span></div>`;
   if(!g.t0)return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p)).join("")}</div><h1>${my?"Du förklarar":`${nm(q.exp)} förklarar`}</h1><p style="font-size:20px">${my?`${join(g2.map(nm))} gissar. Säg inte ordet eller delar av det.`:g2.includes(me)?"Du gissar. Lägg ner telefonen och titta upp.":`${join(g2.map(nm))} gissar. Lyssna efter fusk.`}</p>${my?btn("go","Starta min minut","go"):""}</div>`;
   return my?`${klocka}<div class="ordet"><h1>${esc(q.w[g.w])}</h1></div><div class="duo">${btn("word","Rätt","ratt","1")}${btn("word","Pass","","")}</div>`:`<div class="mid">${klocka}<h1>${nm(q.exp)} förklarar för ${join(g2.map(p=>p===me?"dig":nm(p)))}</h1></div>`}
@@ -190,36 +201,38 @@ function vPlay(){const g=S.game,q=g.qs[g.i],m=g.in[me],mine=g.ans[me];
   if(!m)return`<div class="mid"><h1>${join(q.tre.map(esc))}</h1><p style="font-size:20px">Vem blir granne, vem får följa med i husvagnen och vem hamnar på en öde ö?</p></div>`;
   if(mine!==undefined)return`<div class="mid"><h1>Svaret är låst</h1><p style="font-size:20px">Lägg ner telefonen. Snart ser ni hur väl ni känner varandra.</p></div>`;
   const fr=own?["Vem vill du ha som granne?","Vem tar du med på husvagnssemester?"]:[`Vem valde ${nm(pa)} som granne?`,`Vem tog ${nm(pa)} med i husvagnen?`];
-  return`<div class="mid"><div class="who">${av(own?me:pa)}<span>${own?"Dina egna val":`Gissa vad ${nm(pa)} valde`}</span></div><h1>${fr[n]}</h1><div class="list">${q.tre.map((x,i)=>l.includes(i)?"":btn("gho",esc(x),"stor",i)).join("")}</div><p>${n?"Den som blir kvar hamnar på en öde ö.":""}</p>${G3.m.length||n?btn("ghonoll","Börja om med valen","txt"):""}</div>`}
+  return`<div class="mid"><div class="who">${av(own?me:pa)}<span>${own?"Dina egna val":`Gissa vad ${nm(pa)} valde`}</span></div>${brev(`Uppdrag ${g.i+1} av ${g.qs.length}`,`<h1>${fr[n]}</h1>`)}<div class="list">${q.tre.map((x,i)=>l.includes(i)?"":btn("gho",esc(x),"stor",i)).join("")}</div><p>${n?"Den som blir kvar hamnar på en öde ö.":""}</p>${G3.m.length||n?btn("ghonoll","Börja om med valen","txt"):""}</div>`}
  if(g.key==="bild"){const du=q.who===me,kan=m&&!du&&mine===undefined;return`<canvas id="bild" width="240" height="240" data-x="0"></canvas>${du?"<h2>Det är du! Håll masken.</h2><p>Du får 2 poäng om du lurar mer än hälften.</p>":mine!==undefined?`<h2>Du gissade ${nm(mine)}</h2><p>Titta på bilden och på varandra.</p>`:kan?`<div class="names tat">${inn(S).filter(p=>p!==me).map(p=>btn("ans",av(p,"sm").replace(/<img[^>]*>/,"")+`<span>${nm(p)}</span>`,"",p)).join("")}</div>`:"<h1>Vem är det?</h1>"}`}
- const head=g.key==="fore"?`<p class="who">${av(q.who)}<span>Hände det här före eller efter att ${q.who===me?"du":nm(q.who)} föddes?</span></p><h1>${esc(q.t)}</h1>`:g.key==="vem"&&q.who?`<p>Vem av er skrev det här?</p><h1>”${esc(q.t)}”</h1>`:`<h1>${esc(q.t)}</h1>`;
+ const nr=`Uppdrag ${g.i+1} av ${g.qs.length}`,head=g.key==="fore"?brev(nr,`<h1>${esc(q.t)}</h1><div class="who">${av(q.who)}<span>Före eller efter att ${q.who===me?"du":nm(q.who)} föddes?</span></div>`):g.key==="vem"&&q.who?brev("Vem av er skrev det här?",`<h1>”${esc(q.t)}”</h1>`):brev(nr,`<h1>${esc(q.t)}</h1>`);
  if(tv)return`<div class="mid">${head}</div>`;
  if(!m)return`<div class="mid">${head}<p>Du vilar i den här leken.</p>${btn("opt","Hoppa in","","1")}</div>`;
  if(mine!==undefined)return`<div class="mid"><h1>Svaret är låst</h1><p style="font-size:20px">Du svarade ${g.key==="vem"?nm(mine):esc(mine)}. Lägg ner telefonen tills alla är klara.</p></div>`;
- if(g.key==="vem")return head+`<div class="names">${inn(S).map(p=>btn("ans",av(p)+`<span>${nm(p)}${p===me?" (du)":""}</span>`,"",p)).join("")}</div>`;
+ if(g.key==="vem")return head+`<div class="names ${inn(S).length>6?"manga":""}">${inn(S).map(p=>btn("ans",av(p)+`<span>${nm(p)}${p===me?" (du)":""}</span>`,"",p)).join("")}</div>`;
  if(g.key==="tal")return`<div class="mid">${head}<div class="slide"><div class="big" id="val">${ui.slid}</div><input type="range" id="slid" min="0" max="100" value="${ui.slid}" aria-label="Din gissning"><div class="row">${btn("nud","Minus 1","fill","-1")}${btn("nud","Plus 1","fill","1")}</div>${btn("lock","Lås svaret","go")}</div></div>`;
  return`<div class="mid">${head}<div class="duo">${btn("ans","Före","","före")}${btn("ans","Efter","","efter")}</div></div>`}
 
 function vReveal(){const g=S.game,q=g.qs[g.i],A=g.ans;
- if(g.key==="samma")return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p,"xl pop")).join("")}</div><h1>${g.same?"Samma tanke!":"Helt olika"}</h1><p style="font-size:20px">${g.same?`${join(q.pair.map(nm))} får 5 poäng var.`:"Inga poäng, men berätta gärna hur ni tänkte."}</p></div>`;
- if(g.key==="vem"){const c=g.count,l=Object.keys(c).sort((a,b)=>c[b]-c[a]);
-  return`<p>${esc(q.t)}</p>${q.who?`<div class="row">${av(q.who,"xl pop")}<h1>Det var ${nm(q.who)}</h1></div><p>${g.fooled?`${nm(q.who)} lurade de flesta och får 2 poäng.`:"De flesta kom på det."}</p>`:g.top.length?`<div class="row">${g.top.slice(0,3).map(p=>av(p,g.top.length>1?"pop":"xl pop")).join("")}<h1>${join(g.top.map(nm))}</h1></div>`:`<h1>Ni är helt oeniga</h1>`}
-<div class="list">${l.map(p=>`<div class="row">${who(p)}<span class="fill"></span><div class="crowd" style="gap:0" aria-label="${c[p]} röster">${Object.keys(A).filter(x=>A[x]===p).map(x=>av(x,"sm")).join("")}</div><span class="num">${c[p]}</span></div>`).join("")}</div>${got()}`}
+ if(g.key==="samma")return`<div class="mid"><div class="crowd">${q.pair.map(p=>av(p,"xl pop")).join("")}</div><h1>${g.same?"Samma tanke!":"Helt olika"}</h1><p style="font-size:20px">${g.same?`${join(q.pair.map(nm))} får 5 poäng var.`:"Juryn kräver en förklaring. Hur tänkte ni?"}</p></div>`;
+ if(g.key==="vem"){const c=g.count,l=Object.keys(c).sort((a,b)=>c[b]-c[a]),v=q.who?[q.who]:g.top;
+  return`<div class="mitt"><p><b>${esc(q.t)}</b></p>${v.length?`<div class="crowd" style="justify-content:center">${v.slice(0,3).map(p=>av(p,v.length>1?"md pop":"xl pop")).join("")}</div><h1>${q.who?"Det var ":""}${join(v.map(nm))}</h1>`:"<h1>Ni är helt oeniga</h1>"}${q.who?`<p>${g.fooled?`${nm(q.who)} lurade de flesta och får 2 poäng.`:"De flesta kom på det."}</p>`:""}</div>${hyllning("De här hade rätt, +2 poäng",q.who&&g.fooled?bast(g).filter(p=>p!==q.who):bast(g))}
+<div class="list">${l.map(p=>`<div class="row">${who(p)}<span class="fill"></span><div class="svarat" aria-label="${c[p]} röster">${Object.keys(A).filter(x=>A[x]===p).map(x=>av(x,"sm")).join("")}</div><span class="num">${c[p]}</span></div>`).join("")}</div>${got()}`}
  if(g.key==="tal"){const l=Object.keys(A).sort((a,b)=>Math.abs(A[a]-q.a)-Math.abs(A[b]-q.a));
-  return`<p>${esc(q.t)}</p><div class="big pop" style="font-size:120px;line-height:1">${q.a}</div>${q.x?`<p>${esc(q.x)}</p>`:""}<div class="list">${l.map(p=>`<div><div class="row"><b class="fill">${nm(p)} gissade ${A[p]}</b><span>${g.got[p]?`+${g.got[p]}`:""}</span></div><div class="line"><i style="left:${q.a}%"></i>${av(p,"sm").replace('class="av sm"',`class="av sm" data-x="${A[p]}"`)}</div></div>`).join("")}</div>${got()}`}
- if(g.key==="ord")return`<div class="row">${q.pair.map(p=>av(p,"pop")).join("")}<h1>${g.ok} rätt</h1></div><p>${g.ok?`${join(q.pair.map(nm))} får ${g.ok} poäng var.`:"Inga poäng, men en bra historia."}</p><div class="list">${g.sagda.map(([w,v])=>`<div class="row"><b class="fill">${esc(w)}</b><span>${v?"Rätt":"Pass"}</span></div>`).join("")}</div>`;
+  return`<div class="mitt"><p><b>${esc(q.t)}</b></p><div class="big pop" style="font-size:100px;line-height:1">${q.a}</div>${q.x?`<p>${esc(q.x)}</p>`:""}</div>${hyllning(l.length&&A[l[0]]===q.a?"Exakt rätt, +3 poäng":"Närmast, +2 poäng",bast(g))}${got()}<div class="list">${l.map(p=>`<div><div class="row"><b class="fill">${nm(p)} gissade ${A[p]}</b><span>${g.got[p]?`+${g.got[p]}`:""}</span></div><div class="line"><i style="left:${q.a}%"></i>${av(p,"sm").replace('class="av sm"',`class="av sm" data-x="${A[p]}"`)}</div></div>`).join("")}</div>`}
+ if(g.key==="ord")return`<div class="row">${q.pair.map(p=>av(p,"pop")).join("")}<h1>${g.ok} rätt</h1></div><p>${g.ok?`${join(q.pair.map(nm))} får ${g.ok} poäng var.`:"Juryn sökte efter ord. Det gjorde ni också."}</p><div class="list">${g.sagda.map(([w,v])=>`<div class="row"><b class="fill">${esc(w)}</b><span>${v?"Rätt":"Pass"}</span></div>`).join("")}</div>`;
  if(g.key==="gho"){const rad=p=>`<div class="kort"><div class="who">${av(p,"sm")}<span>${nm(p)}</span></div>${VAL.map((v,i)=>`<div><small>${v}</small><br><b>${esc(q.tre[A[p].m[i]])}</b></div>`).join("")}</div>`,mitt=g.pairs.find(x=>x.includes(me)),l=[...g.pairs].sort((a,b)=>(b===mitt)-(a===mitt));
-  return`<h1>Så valde ni</h1>${got()}${l.map(x=>`<div class="list"><div class="duo tre">${x.filter(p=>A[p]).map(rad).join("")}</div><p>${x.filter(p=>A[p]&&A[partner(g,p)]).map(p=>`${nm(p)} gissade ${g.got[p]||0} av 3 rätt om ${nm(partner(g,p))}.`).join(" ")}</p></div>`).join("")}`}
- if(g.key==="bild")return`<div class="row"><span class="stort">${av(q.who,"xl pop")}</span><h1>Det var ${nm(q.who)}</h1></div>${g.fooled?`<p>${nm(q.who)} lurade de flesta och får 2 poäng.</p>`:""}<div class="list">${Object.keys(A).sort((a,b)=>(g.got[b]||0)-(g.got[a]||0)||g.tider[a]-g.tider[b]).map(p=>`<div class="row">${av(p,"sm")}<b class="fill">${nm(p)} gissade ${nm(A[p])}</b><span>${g.got[p]?`${Math.round(sek(g,p))} s, +${g.got[p]}`:""}</span></div>`).join("")}</div>${got()}`;
+  return`<h1>Så valde ni</h1>${hyllning(`Kände sin partner bäst, ${Math.max(0,...Object.values(g.got))} av 3`,bast(g))}${got()}${l.map(x=>`<div class="list"><div class="duo tre">${x.filter(p=>A[p]).map(rad).join("")}</div><p>${x.filter(p=>A[p]&&A[partner(g,p)]).map(p=>`${nm(p)} gissade ${g.got[p]||0} av 3 rätt om ${nm(partner(g,p))}.`).join(" ")}</p></div>`).join("")}`}
+ if(g.key==="bild")return`<div class="mitt">${av(q.who,"xl pop")}<h1>Det var ${nm(q.who)}</h1></div>${hyllning("Snabbast ögon",bast(g).filter(p=>p!==q.who))}${g.fooled?`<p>${nm(q.who)} lurade de flesta och får 2 poäng.</p>`:""}<div class="list">${Object.keys(A).sort((a,b)=>(g.got[b]||0)-(g.got[a]||0)||g.tider[a]-g.tider[b]).map(p=>`<div class="row">${av(p,"sm")}<b class="fill">${nm(p)} gissade ${nm(A[p])}</b><span>${g.got[p]?`${Math.round(sek(g,p))} s, +${g.got[p]}`:""}</span></div>`).join("")}</div>${got()}`;
  const side=s=>`<div class="${q.a===s?"ok":""}"><h2>${s==="före"?"Före":"Efter"}</h2>${Object.keys(A).filter(p=>A[p]===s).map(p=>who(p)).join("")||"Ingen"}</div>`;
- return`<p>${esc(q.t)}</p><h1 class="pop">${q.y}, ${q.a} ${nm(q.who)}</h1><p>${nm(q.who)} föddes ${S.players[q.who].year}, ${Math.abs(q.y-S.players[q.who].year)} år ${q.a==="före"?"senare":"tidigare"}.</p><div class="duo">${side("före")}${side("efter")}</div>${got()}`}
+ return`<div class="mitt"><p><b>${esc(q.t)}</b></p><h1 class="pop">${q.y}, ${q.a} ${nm(q.who)}</h1><p>${nm(q.who)} föddes ${S.players[q.who].year}, ${Math.abs(q.y-S.players[q.who].year)} år ${q.a==="före"?"senare":"tidigare"}.</p></div>${hyllning("De här hade rätt, +2 poäng",bast(g))}<div class="duo">${side("före")}${side("efter")}</div>${got()}`}
 
-function vDone(){const g=S.game,l=Object.entries(g.pts).sort((a,b)=>b[1]-a[1]);return`<h1>${G[g.key].n} är klar</h1>${g.dbl?"<p>Finalen gav dubbla poäng.</p>":""}<div class="list">${l.map(([p,v])=>`<div class="row">${av(p)}<b class="fill">${nm(p)}</b><span class="num">${v}</span></div>`).join("")}</div>`}
+function vDone(){const g=S.game,k=S.res.at(-1)?.id||"",l=Object.entries(g.pts).filter(([p])=>S.players[p]).sort((a,b)=>b[1]-a[1]),m=l[0]?.[1]||0,w=l.filter(x=>m&&x[1]===m).map(x=>x[0]);
+ return`<div class="mitt"><p><b>${G[g.key].n}${g.dbl?" (final, dubbla poäng)":""}</b></p>${w.length?`<div class="crowd" style="justify-content:center">${w.slice(0,4).map(p=>av(p,w.length>1?"md pop":"xl pop")).join("")}</div><h1>${join(w.map(nm))}</h1><p style="font-size:19px">${m} poäng. ${omdome(w[0],1,k)}</p>`:"<h1>Ingen vann</h1><p>Juryn går ut och tar luft.</p>"}</div>
+<div class="list">${l.filter(([p])=>!w.includes(p)).map(([p,v])=>`<div class="row">${av(p)}<div class="fill"><b>${nm(p)}</b><span class="jury">${omdome(p,0,k)}</span></div><span class="num">${v}</span></div>`).join("")}</div>`}
 
-function vScore(){const t=table(S);return`<h1>Ställningen</h1><p>${S.best>50?"Alla tävlingar räknas.":`Dina ${S.best} bästa tävlingar räknas, så det går bra att vila.`}${S.res.some(r=>r.fin)?" Finalen räknas alltid.":""}</p>
-<div class="list">${t.map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p)}<b class="fill">${nm(x.p)}${x.p===me?" (du)":""}</b><span class="num">${x.v}</span></div>`).join("")}</div>
+function vScore(){const t=table(S);return`<h1>Ställningen</h1><p>${S.best>50?"Alla tävlingar räknas.":`Dina ${S.best} bästa tävlingar räknas, så det går bra att vila.`}${S.res.some(r=>r.fin)?" Finalen räknas alltid.":""}</p>${pall(t)}
+<div class="list">${(pall(t)?t.slice(3):t).map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p)}<b class="fill">${nm(x.p)}${x.p===me?" (du)":""}</b><span class="num">${x.v}</span></div>`).join("")}</div>
 ${S.res.length?`<h2>Tävlingar</h2><div class="list">${S.res.map(r=>{const m=Math.max(...Object.values(r.pts),0),w=Object.keys(r.pts).filter(p=>m&&r.pts[p]===m);return`<div class="row"><div class="fill"><b>${esc(r.n)}${r.fin?", final":""}</b><br><small>${w.length?`${join(w.map(nm))}, ${m} poäng`:"Inga poäng"}</small></div>${host()?btn("edit","Ändra","",r.id):""}</div>`}).join("")}</div>`:""}
-${host()?`<div class="list"><b>Så många tävlingar räknas</b><div class="seg" role="group">${[[4,"4 bästa"],[6,"6 bästa"],[99,"Alla"]].map(([v,n])=>btn("best",n,"",v,`aria-pressed="${S.best===v}"`)).join("")}</div>${btn("ext","Lägg in poäng från en annan tävling")}</div>`:""}
+${host()?`<div class="list"><b>Så många tävlingar räknas</b><div class="seg" role="group">${[[4,"4 bästa"],[6,"6 bästa"],[99,"Alla"]].map(([v,n])=>btn("best",n,"",v,`aria-pressed="${S.best===v}"`)).join("")}</div>${btn("ext","Lägg in poäng från annan tävling","linje")}<b>Ljud från den här telefonen</b><div class="seg" role="group">${btn("ljud","På","","1",`aria-pressed="${ljudPa}"`)}${btn("ljud","Av","","",`aria-pressed="${!ljudPa}"`)}</div></div>`:""}
 <div>${btn("me","Ändra mina uppgifter","txt")}${ui.sure?`<br>Alla namn, bilder och poäng raderas. ${btn("wipe","Ja, börja om")}`:host()?btn("guests","Hantera gästerna","txt")+btn("sure","Börja om från början","txt"):""}</div>`}
 
 function vExt(){const x=ui.ext;return`<h1>${x.old?"Ändra poäng":"Poäng från en annan tävling"}</h1><label>Vad heter tävlingen?<input type="text" id="extn" maxlength="30" placeholder="Till exempel Flaskpricken" value="${esc(x.n)}"></label>
@@ -229,17 +242,17 @@ ${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${btn("extsave","Spara p
 
 function vFinal(){const t=table(S),w=t.filter(x=>x.pl===1).map(x=>x.p),my=w.includes(me),P=S.promise;
  if(P)return`<div class="mid" style="text-align:center;justify-items:center">${av(P.to,"xl pop")}<p>${nm(P.to)} lovar inför det nya året:</p><h1>${esc(P.t)}</h1><p>Utdelat av ${nm(P.by)}. Skål på det!</p></div>`;
- return`<div class="list" style="text-align:center;justify-items:center"><div class="crowd" style="justify-content:center">${w.map(p=>av(p,"xl pop")).join("")}</div><h1>${join(w.map(nm))} vann!</h1><p>${t[0].v} poäng ger makten att dela ut ett nyårslöfte.</p></div>
-${my?`<h2>Vem ska få löftet?</h2><div class="names">${S.order.filter(p=>p!==me).map(p=>btn("to",av(p)+`<span>${nm(p)}</span>`,"",p,`aria-pressed="${ui.to===p}" ${ui.to===p?'style="background:var(--yel)"':""}`)).join("")}</div>
-<label>Vad ska personen lova?<textarea id="lofte" rows="2" maxlength="120">${esc(ui.lofte)}</textarea></label>${btn("tip","Ge mig ett förslag")}${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${btn("promise","Dela ut löftet","go")}`:`<p style="text-align:center">Vänta på domen.</p>`}
-<div class="list">${t.map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p,"sm")}<b class="fill">${nm(x.p)}</b><span class="num">${x.v}</span></div>`).join("")}</div>`}
+ const pl=pall(t);return`<div class="mitt"><h1>Kvällens mästare</h1>${pl?"":`<div class="crowd">${w.map(p=>av(p,"xl pop")).join("")}</div>`}</div>${pl}<div class="mitt"><p style="font-size:19px"><b>${join(w.map(nm))}.</b> ${omdome(w[0],1,"final")} Med ${t[0].v} poäng följer makten att dela ut ett nyårslöfte.</p></div>
+${my?`<h2>Vem ska få löftet?</h2><div class="names">${S.order.filter(p=>p!==me).map(p=>btn("to",av(p)+`<span>${nm(p)}</span>`,"",p,`aria-pressed="${ui.to===p}"`)).join("")}</div>
+<label>Vad ska personen lova?<textarea id="lofte" rows="2" maxlength="120">${esc(ui.lofte)}</textarea></label>${btn("tip","Ge mig ett förslag")}${ui.err?`<p class="pts" role="alert">${ui.err}</p>`:""}${btn("promise","Dela ut löftet","go")}`:`<p style="text-align:center">${join(w.map(nm))} överväger vem som behöver bättra sig.</p>`}
+<div class="list">${t.filter(x=>!w.includes(x.p)).map(x=>`<div class="row"><span class="num" style="width:28px">${x.pl}</span>${av(x.p)}<div class="fill"><b>${nm(x.p)}</b><span class="jury">${omdome(x.p,0,"final")}</span></div><span class="num">${x.v}</span></div>`).join("")}</div>`}
 
 function vBar(){if(ui.view||!S.players[me])return"";const g=S.game,h=host();
  if(S.phase==="ask"){if(!h)return"";const n=inn(S).length,bad=esc(hinder(S));return`${bad?`<p>${bad}</p>`:""}${btn("start",`Starta med ${n}`,"go","",bad?"disabled":"")}${btn("lobby","Välj en annan lek","txt")}`}
  if(S.phase==="play"){if(g.key==="samma")return h?(g.count3?`<div class="duo">${btn("judge","Samma","go","1")}${btn("judge","Olika","go","")}</div>`:btn("count","Räkna ner","go"))+`<div>${btn("swap","Byt fråga","txt")}${btn("lobby","Avbryt leken","txt")}</div>`:"";
   if(g.key==="ord")return h?`<div>${g.t0?btn("end","Avsluta turen","txt"):g.qs[g.i].exp===me?"":btn("go","Starta minuten åt dem","txt")}${btn("lobby","Avbryt leken","txt")}</div>`:"";
-  const w=svarar(S).filter(p=>!(p in g.ans));return`<p>${w.length>3?`${Object.keys(g.ans).length} av ${svarar(S).length} har svarat`:`Väntar på ${join(w.map(p=>p===me?"dig":nm(p)))}`}</p>${h?`<div>${btn("show","Visa svaret nu","txt")}${g.spare.length?btn("swap","Byt fråga","txt"):""}${btn("lobby","Avbryt leken","txt")}</div>`:""}`}
- if(S.phase==="reveal")return h?btn("next",g.i+1<g.qs.length?`Nästa, ${g.i+2} av ${g.qs.length}`:"Visa resultatet","go"):"";
+  const w=svarar(S).filter(p=>!(p in g.ans));return`<p>${w.length>3?(Object.keys(g.ans).length?`<span class="svarat"><span>Har svarat</span><span>${Object.keys(g.ans).map(p=>av(p,"sm")).join("")}</span></span>`:"Ingen har svarat än"):`Väntar på ${join(w.map(p=>p===me?"dig":nm(p)))}`}</p>${h?`<div>${btn("show","Visa svaret nu","txt")}${g.spare.length?btn("swap","Byt fråga","txt"):""}${btn("lobby","Avbryt leken","txt")}</div>`:""}`}
+ if(S.phase==="reveal")return h?btn("next",g.i+1<g.qs.length?"Nästa uppdrag":"Visa juryns utslag","go"):"";
  if(S.phase==="done")return h?btn("lobby","Klar","go"):"";
  if(S.phase==="final")return h?btn("lobby","Tillbaka","txt"):"";return""}
 
@@ -251,19 +264,34 @@ function draw(){
  if(play)document.body.dataset.g=g.key;else delete document.body.dataset.g;
  const not=fel&&klar?fel:demo&&inGame?"Provläge: låtsasgästerna svarar själva.":"";$("demo").textContent=not;$("demo").style.display=not?"":"none";
  const pts=inGame&&!tv?table(S).find(x=>x.p===me).v:0;
- put("top",inGame&&!tv?`<div class="who">${av(me,"sm")}<span>${nm(me)}, ${pts} poäng</span></div>${ui.view?btn("back","Tillbaka","txt"):btn("score","Ställning","txt")}`:"");
+ put("top",inGame&&!tv?`<div class="who">${avk(me,"")}<span>${nm(me)}, ${pts} poäng</span></div>${ui.view?btn("back","Tillbaka","pill"):btn("score","Ställning","pill")}`:"");
  const f=document.activeElement?.id;
  const h=utanKod?vStart():!klar?vLadda():!inGame||ui.view==="me"?vJoin():ui.view==="score"?vScore():ui.view==="ext"?vExt():ui.view==="inv"?vInv():ui.view==="guests"?vGuests():({lobby:vLobby,ask:vAsk,play:vPlay,reveal:vReveal,done:vDone,final:vFinal})[S.phase]();
  if(put("main",h)&&f&&$(f)?.matches("input,textarea"))$(f).focus();
  document.querySelectorAll("[data-x]").forEach(e=>e.style.left=e.dataset.x+"%");
- put("bar",vBar());
- const now=[ui.view,S.phase,g?.key,g?.i,g?.qs?.[g.i]?.t].join();if(now!==scr){scr=now;$("main").scrollTop=0}
+ put("bar",vBar());fira();
+ const now=[!!inGame,ui.view,S.phase,g?.key,g?.i,g?.qs?.[g.i]?.t].join();if(now!==scr){scr=now;$("main").scrollTop=0}
  clearInterval(tk);
  if($("tid")){const i=g.i,t=()=>{const e=$("tid");if(!e)return clearInterval(tk);const v=g.t0<0?TID:Math.max(0,g.t0+TID-nu());e.textContent=Math.ceil(v/1000)+" s";
    if(v<=0&&S.phase==="play"&&S.game.i===i){clearInterval(tk);const x=g.qs[i].exp;if(x===me||demo)send({k:"end",p:x,i})}};tk=setInterval(t,200);t()}
  if($("bild")){const q=g.qs[g.i],c=$("bild"),x=c.getContext("2d",{willReadFrequently:true}),im=new Image();im.onload=()=>{if($("bild")!==c)return;x.drawImage(im,0,0,240,240);const src=x.getImageData(0,0,240,240),ut=x.createImageData(240,240);
    clearInterval(tk);const t=()=>{if($("bild")!==c)return clearInterval(tk);const s=g.t0<0?1:Math.min(1,Math.max(0,1-(nu()-g.t0)/KLAR));vrid(src.data,ut.data,s,q.fx);x.putImageData(ut,0,0);if(!s)clearInterval(tk)};tk=setInterval(t,90);t()};im.src=S.players[q.who]?.pic||""}
- if($("tick")){const t=()=>{const n=g.count3===1?3:3-Math.floor((nu()-g.count3-1200)/1000),e=$("tick");if(!e)return clearInterval(tk);const s=n>0?String(Math.min(3,n)):"NU!";if(e.textContent!==s){e.textContent=s;e.classList.remove("pop");void e.offsetWidth;e.classList.add("pop")}if(n<=0)clearInterval(tk)};tk=setInterval(t,80);t()}}
+ if($("tick")){const t=()=>{const n=g.count3===1?3:3-Math.floor((nu()-g.count3-1200)/1000),e=$("tick");if(!e)return clearInterval(tk);const s=n>0?String(Math.min(3,n)):"NU!";if(e.textContent!==s){e.textContent=s;if(g.count3!==1)lat(n>0?"tick":"nu");e.classList.remove("pop");void e.offsetWidth;e.classList.add("pop")}if(n<=0)clearInterval(tk)};tk=setInterval(t,80);t()}}
+
+// ---------- Konfetti. Ligger ovanpå, stoppar inga tryck och tar aldrig extra tid.
+let kf=0;const tyst=()=>{cancelAnimationFrame(kf);const c=$("konf");c.width=c.width};
+function konfetti(n){const c=$("konf"),x=c.getContext("2d");cancelAnimationFrame(kf);if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const W=c.width=innerWidth,H=c.height=innerHeight,F=["#c8963a","#f6dd8f","#fff","#c9ced6","#e9c46a","#17141a"];
+ const b=[...Array(n)].map((_,i)=>({x:Math.random()*W,y:-20-Math.random()*H*.5,v:H*(.45+Math.random()*.4),s:(Math.random()-.5)*80,r:Math.random()*6,w:5+Math.random()*5,f:F[i%6],st:i%6===0})),t0=performance.now();
+ const t=now=>{const s=(now-t0)/1000;x.clearRect(0,0,W,H);if(s>2.6)return;x.globalAlpha=Math.min(1,(2.6-s)*2);for(const p of b){x.save();x.translate(p.x+p.s*s,p.y+p.v*s);x.rotate(p.r+s*4);x.fillStyle=p.f;if(p.st){x.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?3:10;x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.fill()}else x.fillRect(-p.w/2,-p.w,p.w,p.w*2*Math.abs(Math.cos(s*5+p.r)));x.restore()}kf=requestAnimationFrame(t)};kf=requestAnimationFrame(t)}
+// ---------- Ljud, bara från ledarens telefon.
+let ljudPa=ls.get("tolv.ljud")!==0,ac;
+const ton=(f,t,l,v=.16,typ="triangle")=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=typ;o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.015);g.gain.exponentialRampToValueAtTime(.001,n+l);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+l+.05)};
+const LJUD={tick:()=>ton(660,0,.12),nu:()=>[784,988,1175].forEach(f=>ton(f,0,.5)),ratt:()=>[523,659,784,1047].forEach((f,i)=>ton(f,i*.07,.3)),fel:()=>[330,262].forEach((f,i)=>ton(f,i*.16,.3)),slut:()=>[440,440,330].forEach((f,i)=>ton(f,i*.18,.3,.18,"square")),vinst:()=>{[392,392,392,523].forEach((f,i)=>ton(f,[0,.14,.28,.42][i],i<3?.13:.5));[659,784,1047].forEach(f=>ton(f,.95,1.1))}};
+const lat=n=>{if(!host()||!ljudPa||!ac||ac.state!=="running")return;LJUD[n]()};
+document.addEventListener("pointerdown",()=>{if(!led||tv)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
+let scen="";function fira(){const g=S.game,k=[S.phase,g?.key,g?.i,S.phase==="reveal"||S.phase==="play"?g?.qs?.[g.i]?.t:"",!!S.promise].join();if(k===scen)return;const forst=!scen;scen=k;tyst();if(forst)return;
+ if(S.phase==="reveal"){const bra=g.key==="samma"?g.same:g.key==="ord"?g.ok:bast(g).length;if(bra)konfetti(70);lat(g.key==="ord"?"slut":bra?"ratt":"fel")}
+ if(S.phase==="done"||S.phase==="final"){konfetti(S.phase==="final"?200:130);lat("vinst")}}
 
 // Förvrider bilden. s går från 1 (oigenkännlig) till 0 (klar).
 function vrid(a,b,s,fx){const N=240,k=1+Math.round(s*46);for(let y=0;y<N;y++)for(let x=0;x<N;x++){let X=x,Y=y;
@@ -273,7 +301,7 @@ function vrid(a,b,s,fx){const N=240,k=1+Math.round(s*46);for(let y=0;y<N;y++)for
   else{const i=x/40|0,j=y/40|0;X=x+s*40*((i*3+j*5)%6-i)*1;Y=y+s*40*((i*5+j*1+2)%6-j)}
   X=Math.max(0,Math.min(239,X|0));Y=Math.max(0,Math.min(239,Y|0));const o=(y*N+x)*4,p=(Y*N+X)*4;b[o]=a[p];b[o+1]=a[p+1];b[o+2]=a[p+2];b[o+3]=255}}
 
-const go=v=>{ui.view=v;ui.err="";ui.sure=0;draw()};
+const go=v=>{tyst();ui.view=v;ui.err="";ui.sure=0;draw()};
 const act={
  adult:v=>{ui.d.adult=!!v;draw()},pic:()=>$("file").click(),
  join(){const d=ui.d,y=+d.year,n=(d.name||"").trim();ui.dup=S.order.find(p=>p!==me&&S.players[p].name.toLowerCase()===n.toLowerCase());ui.err=!n?"Skriv ditt namn för att gå med.":d.year&&!(y>1919&&y<2027)?"Skriv födelseåret med fyra siffror, till exempel 1985.":ui.dup?"Det finns redan någon med det namnet. Lägg till en bokstav om ni är två.":"";
@@ -289,6 +317,7 @@ const act={
  nud:v=>{ui.slid=Math.max(0,Math.min(100,ui.slid+ +v));$("slid").value=ui.slid;$("val").textContent=ui.slid},
  show:()=>send({k:"show",i:S.game.i}),swap:()=>send({k:"swap",i:S.game.i}),count:()=>send({k:"count",i:S.game.i,}),judge:v=>send({k:"judge",i:S.game.i,v:!!v}),
  next:()=>{ui.slid=50;send({k:"next",i:S.game.i,id:uid()})},lobby:()=>send({k:"lobby"}),final:()=>{ui.to=ui.lofte="";send({k:"final"})},
+ ljud:v=>{ljudPa=!!v;ls.set("tolv.ljud",v?1:0);draw();if(v)lat("ratt")},
  best:v=>send({k:"best",v:+v}),
  ext:()=>{ui.ext={id:uid(),n:"",pts:{},ord:[]};go("ext")},edit:id=>{const r=S.res.find(r=>r.id===id);ui.ext={id,n:r.n,pts:{...r.pts},ord:[],old:1};go("ext")},
  rank:p=>{const x=ui.ext;x.pts[p]=[10,7,5,3][x.ord.length]??1;x.ord.push(p);draw()},inc:p=>{ui.ext.pts[p]=Math.min(10,(ui.ext.pts[p]||0)+1);draw()},dec:p=>{ui.ext.pts[p]=Math.max(0,(ui.ext.pts[p]||0)-1);draw()},

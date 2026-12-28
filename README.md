@@ -10,6 +10,8 @@ Lekar: Vem i rummet?, 0–100, Före eller efter?, Samma tanke, Granne, husvagn,
 | `spel.js` | Regler, skärmar och kopplingen mellan mobilerna |
 | `fragor.js` | Frågor för provläget |
 | `fest.js` | Festens frågor. Öppna inte om du ska tävla |
+| `jury.js` | Juryns omdömen: högtidliga, syrliga och snälla för barn |
+| `ikon.png`, `delning.png` | Ikon på hemskärmen och bild när länken delas |
 | `qr.js` | Ritar QR-koden (qrcode-generator av Kazuhiko Arase, MIT) |
 | `supabase.sql` | Databasdelen. Körs en gång i Supabase |
 
